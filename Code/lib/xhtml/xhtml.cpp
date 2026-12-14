@@ -1,30 +1,6 @@
-#include <fstream>
-#include <iostream>
-#include <sstream>
-#include <string>
+#include "xhtml.h"
 
-
-const std::string testBook = "the-spark-the-flame-and-the-blaze\\EPUB\\text\\ch001.xhtml";
-
-
-bool isBookValid(const std::string& TestBook) {
-    std::ifstream file(TestBook);
-    if (!file.is_open()) {
-        std::cerr << "Error: Could not open file.\n";
-        return 1;
-    }
-    return 0;
+std::vector<Block> xhtml_to_blocks(const char* data, size_t len) {
+    // Your code goes here. Returns nothing yet, so your tests will fail first.
+    return {};
 }
-
-
-int main(){
-    std::ifstream file(testBook);
-    isBookValid(testBook);
-
-    std::ostringstream  buffer;
-    buffer << file.rdbuf();
-    std::string content = buffer.str();
-    
-}
-
-
