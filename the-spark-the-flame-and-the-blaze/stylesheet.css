@@ -1,0 +1,125 @@
+.calibre {
+    background-color: #fdfdfd;
+    color: #1a1a1a;
+    font-family: Georgia, serif;
+    font-size: 1em;
+    line-height: 1.2;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre1 {
+    display: block;
+    font-size: 1em;
+    vertical-align: baseline;
+    margin: 0 5pt;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre2 {
+    display: block;
+    font-size: 1em;
+    orphans: 2;
+    text-indent: 0;
+    vertical-align: baseline;
+    widows: 2;
+    margin: 1em 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre3 {
+    font-size: 1em;
+    height: 8.66111in;
+    max-width: 100%;
+    vertical-align: baseline;
+    width: 5.77407in;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre4 {
+    font-size: 1em;
+    font-style: italic;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre5 {
+    color: #1a1a1a;
+    font-size: 1em;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre6 {
+    display: block;
+    font-size: 1em;
+    vertical-align: baseline;
+    margin: 1em 0 1em 1.7em;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre7 {
+    font-size: 1em;
+    font-weight: bold;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre8 {
+    display: list-item;
+    font-size: 1em;
+    list-style-image: none;
+    list-style-position: outside;
+    list-style-type: none;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.calibre9 {
+    display: list-item;
+    font-size: 1em;
+    list-style-type: none;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.title {
+    display: block;
+    font-size: 2em;
+    font-weight: bold;
+    line-height: 150%;
+    page-break-after: avoid;
+    page-break-inside: avoid;
+    text-align: left;
+    text-indent: 0;
+    vertical-align: baseline;
+    margin: 3em 0 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.titlepage {
+    font-size: 1em;
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    border: currentColor none 0
+    }
+.toc {
+    display: block;
+    font-size: 1em;
+    list-style-type: decimal;
+    vertical-align: baseline;
+    margin: 1em 0 0 1em;
+    padding: 0;
+    border: currentColor none 0
+    }
+.pcalibre:visited {
+    color: #1a1a1a
+    }

@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="eng">
+  <head>
+    <meta name="dtb:uid" content="72c1c16f-8aeb-4f23-b68d-46c950e413fa"/>
+    <meta name="dtb:depth" content="2"/>
+    <meta name="dtb:generator" content="calibre (5.44.0)"/>
+    <meta name="dtb:totalPageCount" content="0"/>
+    <meta name="dtb:maxPageNumber" content="0"/>
+  </head>
+  <docTitle>
+    <text>The Spark, The Flame, and The Blaze</text>
+  </docTitle>
+  <navMap>
+    <navPoint id="uKzJBf75b7xIi3EvKnEHu6E" playOrder="1" class="chapter">
+      <navLabel>
+        <text>The Spark, The Flame and The Blaze</text>
+      </navLabel>
+      <content src="EPUB/text/ch001.xhtml"/>
+    </navPoint>
+    <navPoint id="ubKUM56RWjLjs9jRR93jATE" playOrder="2" class="chapter">
+      <navLabel>
+        <text>1</text>
+      </navLabel>
+      <content src="EPUB/text/ch005.xhtml"/>
+    </navPoint>
+    <navPoint id="u6la3iPLqlbronKIOEekx7A" playOrder="3" class="chapter">
+      <navLabel>
+        <text>2</text>
+      </navLabel>
+      <content src="EPUB/text/ch006.xhtml"/>
+    </navPoint>
+    <navPoint id="uNFAfabEJS4cFwMqiPKwIX5" playOrder="4" class="chapter">
+      <navLabel>
+        <text>3</text>
+      </navLabel>
+      <content src="EPUB/text/ch007.xhtml"/>
+    </navPoint>
+    <navPoint id="uywgf2gyOz42ZAbUNz9GPw6" playOrder="5" class="chapter">
+      <navLabel>
+        <text>4</text>
+      </navLabel>
+      <content src="EPUB/text/ch008.xhtml"/>
+    </navPoint>
+    <navPoint id="u3mlUHQ6FjIUAdW2jy5fUY9" playOrder="6" class="chapter">
+      <navLabel>
+        <text>5</text>
+      </navLabel>
+      <content src="EPUB/text/ch009.xhtml"/>
+    </navPoint>
+    <navPoint id="u4Kh2yTZneU6BjWBAvAkEhD" playOrder="7" class="chapter">
+      <navLabel>
+        <text>6</text>
+      </navLabel>
+      <content src="EPUB/text/ch010.xhtml"/>
+    </navPoint>
+    <navPoint id="uQJXQ9vIdIYB33DYQuJA4JG" playOrder="8" class="chapter">
+      <navLabel>
+        <text>7</text>
+      </navLabel>
+      <content src="EPUB/text/ch011.xhtml"/>
+    </navPoint>
+    <navPoint id="uhQPGNCija3VoNDBKorOYQA" playOrder="9" class="chapter">
+      <navLabel>
+        <text>8</text>
+      </navLabel>
+      <content src="EPUB/text/ch012.xhtml"/>
+    </navPoint>
+    <navPoint id="uAQjqjrl5UzHDfX4lk9gGMD" playOrder="10" class="chapter">
+      <navLabel>
+        <text>9</text>
+      </navLabel>
+      <content src="EPUB/text/ch013.xhtml"/>
+    </navPoint>
+    <navPoint id="urtyDtMCNVau4iZ8E4j8U93" playOrder="11" class="chapter">
+      <navLabel>
+        <text>10</text>
+      </navLabel>
+      <content src="EPUB/text/ch014.xhtml"/>
+    </navPoint>
+    <navPoint id="uBZVZX9AnGwgDuUCDlj3s33" playOrder="12" class="chapter">
+      <navLabel>
+        <text>11</text>
+      </navLabel>
+      <content src="EPUB/text/ch015.xhtml"/>
+    </navPoint>
+    <navPoint id="uuWLUqUk5R5XCLSpp3j8mI7" playOrder="13" class="chapter">
+      <navLabel>
+        <text>12</text>
+      </navLabel>
+      <content src="EPUB/text/ch016.xhtml"/>
+    </navPoint>
+    <navPoint id="uGQY4OMXKtmjPJzNRNcJIP9" playOrder="14" class="chapter">
+      <navLabel>
+        <text>13</text>
+      </navLabel>
+      <content src="EPUB/text/ch017.xhtml"/>
+    </navPoint>
+    <navPoint id="uvrZNjluUOmiPFaPP8TjYw2" playOrder="15" class="chapter">
+      <navLabel>
+        <text>14</text>
+      </navLabel>
+      <content src="EPUB/text/ch018.xhtml"/>
+    </navPoint>
+  </navMap>
+</ncx>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-reader build map</title>
+<meta name="claude:search" content="A map of a DIY e-ink e-reader project: a hardware diagram of the ESP32-S3, e-ink screen, SD card, buttons, battery and front light, and a step-through of how a page turn flows through the software. Lists every firmware piece to write in C++ with what it does, where it is tested, and which plan task builds it. Like a system architecture overview or block diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#555,#aaa);--line:light-dark(#ddd,#333);--mint:#b8f5d0;--on:light-dark(#111,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3.4vw,34px)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+p{max-width:68ch;margin:0 0 12px}.mute{color:var(--mute)}
+figure{margin:20px 0 0}figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+svg{width:100%;height:auto;display:block;max-width:1000px}
+svg text{font:13px Inter,sans-serif;fill:currentColor}
+svg .t{font:700 15px "Space Grotesk",Inter,sans-serif}
+svg rect{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg rect.b{fill:var(--mint);stroke:#111}svg rect.b+text,svg .bt{fill:#111}
+svg line{stroke:currentColor;stroke-width:1.5}
+.lang{background:var(--mint);color:#111}
+.lang .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px 48px;align-items:start}
+.big{font:700 clamp(40px,7vw,72px)/1 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0}
+.flow div{border:1.5px solid var(--ink);padding:8px 12px;font-weight:600;font-size:15px}
+.flow div.on{background:var(--mint);color:#111;border-color:#111}
+.flow span{color:var(--mute)}
+.step{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+#cap{min-height:3.2em;margin:16px 0 0;font-size:17px;max-width:68ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:16px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{font-weight:600;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border:1px solid var(--line)}
+.tag.you{background:var(--mint);color:#111;border-color:var(--mint)}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.flow div{transition:background .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>How your e-reader works</h1>
+<p class="mute">Every physical part, what connects it to the ESP32, and what travels down each wire.</p>
+<figure>
+<svg viewBox="0 0 900 350" role="img" aria-label="Hardware diagram: buttons, battery and charger feed the ESP32-S3; it sends pixels to the e-ink panel, reads books from the SD card, and dims the front light through a light driver.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="20" y="40" width="160" height="50"/><text class="t" x="100" y="70" text-anchor="middle">USB-C</text>
+<rect x="20" y="150" width="160" height="60"/><text class="t" x="100" y="176" text-anchor="middle">Charger</text><text x="100" y="196" text-anchor="middle">TP4056</text>
+<rect x="20" y="270" width="160" height="60"/><text class="t" x="100" y="296" text-anchor="middle">LiPo battery</text><text x="100" y="316" text-anchor="middle">3.7 V · 1200 mAh</text>
+<rect x="360" y="10" width="180" height="50"/><text class="t" x="450" y="40" text-anchor="middle">3 buttons</text>
+<rect class="b" x="340" y="110" width="220" height="130"/><text class="t bt" x="450" y="165" text-anchor="middle">ESP32-S3</text><text class="bt" x="450" y="188" text-anchor="middle">the brain · runs your C++</text>
+<rect x="360" y="285" width="180" height="50"/><text class="t" x="450" y="307" text-anchor="middle">Light driver</text><text x="450" y="325" text-anchor="middle">boost + MOSFET</text>
+<rect x="720" y="40" width="170" height="70"/><text class="t" x="805" y="70" text-anchor="middle">E-ink panel</text><text x="805" y="90" text-anchor="middle">via DESPI-C02</text>
+<rect x="720" y="150" width="170" height="60"/><text class="t" x="805" y="176" text-anchor="middle">microSD card</text><text x="805" y="196" text-anchor="middle">books · fonts</text>
+<rect x="720" y="270" width="170" height="60"/><text class="t" x="805" y="296" text-anchor="middle">Front light</text><text x="805" y="316" text-anchor="middle">warm + cool LEDs</text>
+<line x1="100" y1="90" x2="100" y2="148" marker-end="url(#a)"/><text x="110" y="124">5 V in</text>
+<line x1="100" y1="212" x2="100" y2="268" marker-start="url(#a)" marker-end="url(#a)"/><text x="110" y="244">charges</text>
+<line x1="180" y1="180" x2="338" y2="175" marker-end="url(#a)"/><text x="230" y="168">power</text>
+<line x1="180" y1="300" x2="338" y2="225" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="215" y="285">battery level</text>
+<line x1="450" y1="60" x2="450" y2="108" marker-end="url(#a)"/><text x="460" y="90">presses</text>
+<line x1="450" y1="240" x2="450" y2="283" marker-end="url(#a)"/><text x="460" y="266">PWM dimming</text>
+<line x1="562" y1="140" x2="718" y2="80" marker-end="url(#a)"/><text x="600" y="98">SPI · pixels</text>
+<line x1="562" y1="180" x2="718" y2="180" marker-start="url(#a)" marker-end="url(#a)"/><text x="580" y="172">SPI · read/save</text>
+<line x1="542" y1="310" x2="718" y2="300" marker-end="url(#a)"/><text x="590" y="296">12–15 V</text>
+</svg>
+<figcaption>The panel and SD card share one SPI connection (four wires plus a "chip select" wire each). The light driver turns the ESP32's 3.3 V on/off signal into the higher voltage the LEDs need.</figcaption>
+</figure>
+</div></section>
+
+<section class="band lang"><div class="wrap">
+<div>
+<p class="big">C++</p>
+<p>All the firmware is C++17, using the Arduino framework on the ESP32-S3. PlatformIO in VS Code builds it, runs the tests and flashes the board.</p>
+</div>
+<div>
+<p class="big">+ a bit of Python</p>
+<p>One small PC script, <code>fontgen.py</code>, turns a normal font file into pre-drawn letter images the reader can paint fast. Everything else is C++.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Follow one page turn through the software</h2>
+<p class="mute">Each box is a piece of code you write. Step through to see what it does.</p>
+<div class="flow" id="flow"></div>
+<div class="step">
+<button id="prev" type="button">Previous</button>
+<button id="next" type="button">Next step</button>
+<span class="mute" id="pos"></span>
+</div>
+<p id="cap"></p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Every piece you write</h2>
+<p class="mute">Do the "PC tests" pieces first. They need no hardware, so you can start while parts ship.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Piece</th><th>What it does</th><th>Language</th><th>Tested on</th><th>Plan task</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<h2 style="margin-top:40px">What you don't write</h2>
+<p>These are borrowed, not the fun part:</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Piece</th><th>What it does</th></tr></thead>
+<tbody id="lib"></tbody>
+</table></div>
+</div></section>
+
+<script>
+{
+const flow=[
+["Buttons","You press Next. The buttons code notices the press and ignores the electrical bounce that makes one press look like several."],
+["App","The app (the reader's \"brain\") decides what Next means here: on the reading screen it's \"show the next page\"."],
+["EPUB parser","Only at the end of a chapter: the parser already knows the book's chapter order, so it says which file comes next."],
+["Zip reader","Only at the end of a chapter: an .epub is really a zip file. This reads that chapter's file off the SD card and unpacks it."],
+["XHTML tokenizer","Only at the end of a chapter: turns the chapter's HTML into clean paragraphs and headings, with italic and bold marked."],
+["Layout engine","Only at the end of a chapter: uses the font's letter widths to wrap words into lines and lines into pages, so every page is ready in memory."],
+["Canvas","Draws the chosen page's letters as black pixels into an 800×480 image in memory, rotated to portrait."],
+["Display driver","Sends that image to the screen chip over SPI and triggers a quick partial refresh (or a full refresh every 10th turn to clear ghosting)."],
+["Progress file","Saves your new position to the SD card in a way that survives a power cut, so you never lose your page."]];
+const rows=[
+["XHTML tokenizer","Turns a chapter's HTML into paragraphs and headings with italic/bold runs","C++","PC tests","1"],
+["Font loader","Reads your bitmap font files and measures text width","C++","PC tests","2"],
+["Font tool","Converts a .ttf font into your bitmap font format","Python","Your PC","2"],
+["Layout engine","Word-wraps text into lines and lines into pages","C++","PC tests","3"],
+["Zip reader","Finds and unpacks files inside the .epub","C++","PC tests","4"],
+["EPUB parser","Reads the book's title, chapter order and chapter names","C++","PC tests","4"],
+["Progress file","Saves your place safely; a power cut never loses it","C++","PC tests","5"],
+["Canvas","In-memory screen image; draws letters as pixels, rotated to portrait","C++","PC tests","6"],
+["Display driver","Talks to the SSD1677 screen chip: start up, refresh, sleep","C++","Device","6"],
+["Buttons","Reads presses, removes bounce, detects long-press","C++","Device","7"],
+["Storage","Reads and writes files on the SD card","C++","Device","7"],
+["App + screens","Library, reading view and menu: what each button does where","C++","Device","8–9"],
+["Front light","Brightness and warm/cool mix","C++","Device","10"],
+["Power","Battery %, deep sleep, wake on button","C++","Device","11"]];
+const lib=[
+["Arduino framework","Basic control of the chip: pins, SPI, timers, PWM, the SD card's file system"],
+["miniz","The decompression math inside the zip reader"],
+["Unity","The test framework that runs your PC tests"],
+["PlatformIO","Builds, tests and flashes everything from VS Code"]];
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><span class="tag${r[3]=='PC tests'?' you':''}">${esc(r[3])}</span></td><td>${esc(r[4])}</td></tr>`).join('');
+document.getElementById('lib').innerHTML=lib.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
+const f=document.getElementById('flow');
+f.innerHTML=flow.map((s,i)=>`${i?'<span>→</span>':''}<div>${esc(s[0])}</div>`).join('');
+const boxes=f.querySelectorAll('div');
+let k=0;
+const show=()=>{boxes.forEach((b,i)=>b.classList.toggle('on',i==k));document.getElementById('cap').textContent=flow[k][1];document.getElementById('pos').textContent=`Step ${k+1} of ${flow.length}`};
+document.getElementById('next').onclick=()=>{k=(k+1)%flow.length;show()};
+document.getElementById('prev').onclick=()=>{k=(k-1+flow.length)%flow.length;show()};
+show();
+}
+</script>
+</body>
+</html>
