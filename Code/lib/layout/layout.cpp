@@ -54,6 +54,7 @@ private:
         if (at_end(b, c)) return;
 
         const bool isHeading = b.kind == BlockKind::Heading;
+        if (isHeading && !pages_.empty() && !heading_fits(index)) top_ = lastTop_ + 1;  // starts a new page
         if (isHeading || afterHeading_) top_ += lineHeight_;  // no effect if a new page starts next
         afterHeading_ = isHeading;
 
@@ -69,6 +70,29 @@ private:
             c = line.next;
             indent = 0;
         }
+    }
+
+    // False if the heading would be cut off from the text under it, and a new page would help.
+    // Counts any more headings right below it, and the first line of text after them.
+    bool heading_fits(uint32_t index) const {
+        const int onNewPage = p_.marginTop - (top_ + lineHeight_);  // it has no gap above it there
+        int top = top_;  // of the next line
+        bool fits = true;
+        for (size_t i = index; i < blocks_.size(); i++) {
+            const Block& b = blocks_[i];
+            const bool isHeading = b.kind == BlockKind::Heading;
+            Cursor c;
+            if (at_end(b, c)) continue;
+            top += lineHeight_;
+            while (!at_end(b, c)) {
+                if (top > lastTop_) fits = false;
+                if (top + onNewPage > lastTop_) return true;  // too long for any page, so just start here
+                if (!isHeading) return fits;
+                c = break_line(b, c, p_.width - 2 * p_.marginX).next;
+                top += lineHeight_;
+            }
+        }
+        return fits;
     }
 
     // Moves c past any finished runs. True if there is no text left.

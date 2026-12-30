@@ -70,13 +70,12 @@ static size_t currentPercentRow() {
     return row;
 }
 
-static MenuResult goTo(size_t chapter, std::string& err) {
-    return reader_go_to(chapter, err) ? MenuResult::Read : MenuResult::Failed;
-}
-
 static MenuResult select(std::string& err) {
-    if (screen == Screen::Chapters) return goTo(reader_book().book().toc[cursor].spineIndex, err);
-    if (screen == Screen::Percent) return goTo(chapterAtRow(cursor), err);
+    if (screen != Screen::Main) {
+        const bool ok = screen == Screen::Chapters ? reader_go_to_entry(cursor, err)
+                                                   : reader_go_to(chapterAtRow(cursor), err);
+        return ok ? MenuResult::Read : MenuResult::Failed;
+    }
     switch (cursor) {
         case kChapters:
             show(Screen::Chapters, reader_book().tocIndex());

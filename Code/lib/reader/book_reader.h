@@ -31,18 +31,20 @@ public:
     // Jumps to the first page of a chapter, or of the next one with text if it has none.
     bool goTo(size_t chapter, std::string& err);
 
+    // Jumps to an entry of the table of contents, which can be in the middle of a chapter.
+    bool goToEntry(size_t tocIndex, std::string& err);
+
     // Splits the chapter into pages again, after the fonts have changed. The page that opens has
     // the text at pos() on it.
     bool relayout(std::string& err);
 
-    // The table of contents entry to highlight: the one for this chapter, or else for the closest
-    // chapter before it.
+    // The table of contents entry to highlight: the last one that starts at or before pos().
     size_t tocIndex() const;
 
     // Only while a book is open.
     const Page& page() const { return pages_[page_]; }
-    // The place to save. After relayout() it can be in the middle of the page: it stays where it
-    // was, so that trying out font sizes doesn't move the reader back a bit each time.
+    // The place to save. After goToEntry() or relayout() it can be in the middle of the page: it stays
+    // where it was, so that trying out font sizes doesn't move the reader back a bit each time.
     Pos pos() const { return pos_; }
     size_t pageIndex() const { return page_; }
     size_t pageCount() const { return pages_.size(); }
@@ -59,6 +61,7 @@ private:
     FontSet fonts_{};
     LayoutParams params_;
     size_t chapter_ = 0;
+    std::vector<Pos> entries_;  // where each table of contents entry starts, if it's in this chapter
     std::vector<Page> pages_;  // of this chapter; empty when no book is open
     size_t page_ = 0;
     Pos pos_{0, 0};

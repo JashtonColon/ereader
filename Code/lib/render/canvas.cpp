@@ -44,14 +44,20 @@ void Canvas::fillRect(int x, int y, int w, int h, bool ink) {
 
 void Canvas::drawText(int x, int baseline, const char* utf8, size_t len, const Font& f) {
     const char* const end = utf8 + len;
+    int letterCenter = x;  // of the last letter
     for (const char* p = utf8; p < end;) {
-        const Glyph* g = f.glyph(utf8_next(p, end));
+        const uint32_t cp = utf8_next(p, end);
+        const Glyph* g = f.glyph(cp);
         if (!g) return;  // the font isn't loaded
+        // An accent that is a character of its own takes no space and goes on the letter before it.
+        const bool isAccent = cp >= 0x300 && cp <= 0x36F && g->advance == 0;
+        const int left = isAccent && p - utf8 > 2 ? letterCenter - g->w / 2 : x + g->xoff;
+        if (!isAccent) letterCenter = left + g->w / 2;
         const int stride = (g->w + 7) / 8;
         for (int row = 0; row < g->h; row++) {
             for (int col = 0; col < g->w; col++) {
                 if (g->bits[row * stride + col / 8] & (0x80 >> (col % 8))) {
-                    setPixel(x + g->xoff + col, baseline + g->yoff + row, true);
+                    setPixel(left + col, baseline + g->yoff + row, true);
                 }
             }
         }

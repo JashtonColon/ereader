@@ -199,6 +199,40 @@ void test_toc_index() {
     TEST_ASSERT_EQUAL(1, reader.tocIndex());
 }
 
+void test_go_to_entry_inside_a_chapter() {
+    TEST_ASSERT_TRUE(open("packed"));
+    TEST_ASSERT_EQUAL(0, reader.tocIndex());
+    const char* const titles[] = {"Part One", "First", "Second", "Third", "The End"};
+    for (size_t i : {3, 1, 4, 2, 0}) {
+        TEST_ASSERT_TRUE(reader.goToEntry(i, err));
+        TEST_ASSERT_EQUAL(i == 4 ? 1 : 0, reader.chapterIndex());
+        TEST_ASSERT_TRUE(page_has(titles[i]));
+        TEST_ASSERT_EQUAL(i, reader.tocIndex());
+
+        // It's still on the page after closing and opening the book.
+        const Progress saved{uint16_t(reader.chapterIndex()), reader.pos(), 1};
+        TEST_ASSERT_TRUE(open("packed", &saved));
+        TEST_ASSERT_TRUE(page_has(titles[i]));
+        TEST_ASSERT_EQUAL(i, reader.tocIndex());
+    }
+
+    // The entry to highlight follows the reader, and never goes back while they read on.
+    TEST_ASSERT_TRUE(reader.goTo(0, err));
+    size_t last = 0;
+    do {
+        TEST_ASSERT_TRUE(reader.tocIndex() >= last);
+        last = reader.tocIndex();
+    } while (reader.next(err) == Turn::Moved);
+    TEST_ASSERT_EQUAL(4, last);
+}
+
+void test_entry_in_a_chapter_without_text() {
+    TEST_ASSERT_TRUE(open("blanks"));
+    TEST_ASSERT_TRUE(reader.goToEntry(2, err));  // the third chapter is a picture
+    TEST_ASSERT_EQUAL(3, reader.chapterIndex());
+    TEST_ASSERT_EQUAL(0, reader.pageIndex());
+}
+
 void test_chapter_at_percent() {
     TEST_ASSERT_EQUAL(0, chapter_at_percent(0, 20));
     TEST_ASSERT_EQUAL(9, chapter_at_percent(50, 20));
@@ -233,6 +267,8 @@ int main() {
     RUN_TEST(test_go_to_chapter);
     RUN_TEST(test_font_size_change_keeps_place);
     RUN_TEST(test_toc_index);
+    RUN_TEST(test_go_to_entry_inside_a_chapter);
+    RUN_TEST(test_entry_in_a_chapter_without_text);
     RUN_TEST(test_chapter_at_percent);
     return UNITY_END();
 }

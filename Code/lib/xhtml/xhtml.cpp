@@ -81,7 +81,8 @@ uint32_t named_entity(const std::string& name) {
 
 class Scanner {
 public:
-    Scanner(const char* data, size_t len) : p_(data), end_(data + len) {}
+    Scanner(const char* data, size_t len, std::vector<Anchor>* anchors)
+        : p_(data), end_(data + len), anchors_(anchors) {}
 
     std::vector<Block> run() {
         if (starts_with("\xEF\xBB\xBF")) p_ += 3;  // UTF-8 byte order mark
@@ -91,6 +92,7 @@ public:
             else text_char(*p_++);
         }
         end_block();
+        place_anchors();
         return std::move(blocks_);
     }
 
@@ -100,6 +102,8 @@ private:
     std::vector<Block> blocks_;
     std::vector<Run> runs_;  // the block being built
     bool heading_ = false;
+    std::vector<Anchor>* anchors_;  // null if nobody asked
+    std::vector<size_t> waiting_;   // indexes of the anchors whose text hasn't come yet
     int italic_ = 0, bold_ = 0;              // nesting depth of em/i and strong/b
     int saved_italic_ = 0, saved_bold_ = 0;  // depths when the current p/heading opened
 
@@ -113,6 +117,7 @@ private:
 
     void text_char(char c) {
         if (!is_space(c)) {
+            place_anchors();
             current_text() += c;
             return;
         }
@@ -138,6 +143,28 @@ private:
         if (!runs_.empty())
             blocks_.push_back({heading_ ? BlockKind::Heading : BlockKind::Paragraph, std::move(runs_)});
         runs_.clear();
+    }
+
+    // The next text to be added is what the waiting anchors point to.
+    void place_anchors() {
+        if (waiting_.empty()) return;
+        size_t byte = 0;
+        for (const Run& r : runs_) byte += r.text.size();
+        for (size_t i : waiting_) {
+            (*anchors_)[i].block = uint32_t(blocks_.size());
+            (*anchors_)[i].byte = uint32_t(byte);
+        }
+        waiting_.clear();
+    }
+
+    void find_anchor(const std::string& id) {
+        if (id.empty()) return;
+        for (size_t i = 0; i < anchors_->size(); i++) {
+            Anchor& a = (*anchors_)[i];
+            if (a.found || a.id != id) continue;
+            a.found = true;
+            waiting_.push_back(i);
+        }
     }
 
     // --- Input ---
@@ -191,6 +218,8 @@ private:
         std::string name;
         while (q < end_ && !is_space(*q) && *q != '/' && *q != '>' && *q != '<') name += lower(*q++);
 
+        const char* const attrs = q;
+
         // Find the closing '>', ignoring any inside quotes. XML forbids '<' inside a tag, so
         // reaching one means the tag is broken: end it at the first '>' seen, or at that '<'.
         const char* first_gt = nullptr;
@@ -213,7 +242,31 @@ private:
             close_tag(name);
         } else {
             open_tag(name, self_closing);
+            if (anchors_) read_ids(name, attrs, q);
             if (self_closing && name != "br") close_tag(name);
+        }
+    }
+
+    // Looks for id="..." in a tag's attributes, and for the older <a name="...">.
+    void read_ids(const std::string& tag, const char* q, const char* end) {
+        while (q < end) {
+            while (q < end && (is_space(*q) || *q == '/')) q++;
+            std::string name;
+            while (q < end && !is_space(*q) && *q != '=') name += lower(*q++);
+            while (q < end && is_space(*q)) q++;
+            if (q >= end || *q != '=') {
+                if (name.empty() && q < end) q++;
+                continue;
+            }
+            q++;
+            while (q < end && is_space(*q)) q++;
+            if (q >= end) return;
+            const char quote = *q;
+            if (quote != '"' && quote != '\'') continue;
+            const char* const value = ++q;
+            while (q < end && *q != quote) q++;
+            if (name == "id" || (tag == "a" && name == "name")) find_anchor(std::string(value, q));
+            if (q < end) q++;
         }
     }
 
@@ -297,13 +350,17 @@ private:
             return;
         }
         p_ = q + 1;
-        if (cp < 0x80 && is_space(char(cp))) text_char(' ');
-        else append_utf8(current_text(), cp);
+        if (cp < 0x80 && is_space(char(cp))) {
+            text_char(' ');
+        } else {
+            place_anchors();
+            append_utf8(current_text(), cp);
+        }
     }
 };
 
 }  // namespace
 
-std::vector<Block> xhtml_to_blocks(const char* data, size_t len) {
-    return Scanner(data, len).run();
+std::vector<Block> xhtml_to_blocks(const char* data, size_t len, std::vector<Anchor>* anchors) {
+    return Scanner(data, len, anchors).run();
 }

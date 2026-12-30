@@ -191,6 +191,20 @@ void test_epub3_nav_only() {
     TEST_ASSERT_EQUAL(1, b.toc[1].spineIndex);
 }
 
+void test_toc_entries_inside_a_chapter() {
+    Book b;
+    TEST_ASSERT_TRUE(open("packed", b));
+    TEST_ASSERT_EQUAL(5, b.toc.size());
+    TEST_ASSERT_EQUAL_STRING("", b.toc[0].anchor.c_str());
+    TEST_ASSERT_EQUAL_STRING("c1", b.toc[1].anchor.c_str());
+    TEST_ASSERT_EQUAL_STRING("c 3", b.toc[3].anchor.c_str());
+    TEST_ASSERT_EQUAL(0, b.toc[3].spineIndex);
+    TEST_ASSERT_EQUAL(1, b.toc[4].spineIndex);
+
+    TEST_ASSERT_TRUE(open("mini", b));  // the same in an EPUB 2 table of contents
+    TEST_ASSERT_EQUAL_STRING("start", b.toc[1].anchor.c_str());
+}
+
 void test_missing_toc_file_falls_back() {
     Book b;
     std::string err;
@@ -228,6 +242,7 @@ int main() {
     RUN_TEST(test_truncated_zip_does_not_open);
     RUN_TEST(test_damaged_bytes_do_not_crash);
     RUN_TEST(test_epub3_nav_only);
+    RUN_TEST(test_toc_entries_inside_a_chapter);
     RUN_TEST(test_missing_toc_file_falls_back);
     RUN_TEST(test_zip_that_is_not_a_book_errors);
     return UNITY_END();

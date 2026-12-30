@@ -29,20 +29,44 @@ VERSION = 1
 # Pixels at least this dark (out of 255) become ink. Lower is thicker. At 128, the middle, thin strokes
 # and serifs break up into weak edges.
 THRESHOLD = 50
-SOFT_HYPHEN = 0xAD
 
-CODEPOINTS = sorted(
+# Characters that go into every font. Those in ALWAYS are drawn as the font's "missing" box if it
+# doesn't have them. The rest are left out if the font doesn't have them, and show up as "?".
+ALWAYS = (
     set(range(32, 127))
     | set(range(160, 256))
     | {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0xFFFD}
 )
+IF_IN_FONT = (
+    (0x0100, 0x024F),  # accented Latin letters, such as Pinyin, Polish and Turkish
+    (0x0250, 0x036F),  # phonetic letters, and accents that go on the letter before
+    (0x0370, 0x052F),  # Greek and Cyrillic
+    (0x1E00, 0x1EFF),  # more accented Latin letters, such as Vietnamese
+    (0x2010, 0x2027),  # dashes, quotes, bullets
+    (0x2030, 0x205E),  # more punctuation
+    (0x2070, 0x209F),  # superscripts and subscripts
+    (0x20A0, 0x20CF),  # currencies
+    (0x2100, 0x22FF),  # symbols, fractions, arrows, math
+    (0xFB00, 0xFB06),  # ligatures
+)
+# These must not show up in the text: the soft hyphen only marks where a word may break, and the
+# others are joiners, direction marks and the like.
+INVISIBLE = {0xAD, *range(0x200B, 0x2010), 0x2060, *range(0xFE00, 0xFE10), 0xFEFF}
+# Spaces by their width, as a fraction of the font size. Few fonts have them all.
+SPACES = {
+    0x2000: 1 / 2, 0x2001: 1, 0x2002: 1 / 2, 0x2003: 1, 0x2004: 1 / 3, 0x2005: 1 / 4, 0x2006: 1 / 6,
+    0x2009: 1 / 5, 0x200A: 1 / 10, 0x202F: 1 / 5,
+}
+SAME_AS = {0x2011: 0x2010}  # the hyphen that doesn't break looks like the normal one
 
 
 def render(font, cp, px):
     """Returns (w, h, xoff, yoff, advance, bitmap bytes) for one character."""
-    if cp == SOFT_HYPHEN:  # only marks where a word may break, so it must not show up in the text
+    if cp in INVISIBLE:
         return 0, 0, 0, 0, 0, b""
-    ch = chr(cp)
+    if cp in SPACES:
+        return 0, 0, 0, 0, round(px * SPACES[cp]), b""
+    ch = chr(SAME_AS.get(cp, cp))
     advance = round(font.getlength(ch))
     pen = px * 2  # room for ink left of and above the pen position
     canvas = Image.new("L", (px * 5, px * 4), 0)
@@ -57,14 +81,23 @@ def render(font, cp, px):
     return right - left, bottom - top, left - pen, top - pen, advance, bits
 
 
+def codepoints(font, px):
+    """Returns the characters to put in the file, sorted."""
+    missing = render(font, 0x10FFFF, px)  # not a character, so no font has it
+    found = {cp for first, last in IF_IN_FONT for cp in range(first, last + 1)
+             if render(font, cp, px) != missing}
+    return sorted(ALWAYS | INVISIBLE | set(SPACES) | found)
+
+
 def generate(ttf, px, out):
     # The basic layout engine gives the same result on every PC.
     font = ImageFont.truetype(str(ttf), px, layout_engine=ImageFont.Layout.BASIC)
     ascent, descent = font.getmetrics()
+    cps = codepoints(font, px)
     table, blob = bytearray(), bytearray()
     try:
-        header = HEADER.pack(b"EFNT", VERSION, ascent + descent, ascent, 0, len(CODEPOINTS))
-        for cp in CODEPOINTS:
+        header = HEADER.pack(b"EFNT", VERSION, ascent + descent, ascent, 0, len(cps))
+        for cp in cps:
             w, h, xoff, yoff, advance, bits = render(font, cp, px)
             table += GLYPH.pack(cp, len(blob), w, h, xoff, yoff, advance, 0)
             blob += bits
@@ -82,14 +115,18 @@ def selftest():
     magic, version, line_height, ascent, _, count = HEADER.unpack_from(data)
     assert magic == b"EFNT"
     assert version == VERSION
-    assert count == len(CODEPOINTS)
     assert 0 < ascent < line_height
-    offset = 0
-    for i, cp in enumerate(CODEPOINTS):
-        g_cp, g_offset, w, h, *_ = GLYPH.unpack_from(data, HEADER.size + i * GLYPH.size)
-        assert g_cp == cp
+    offset, previous, seen = 0, -1, set()
+    for i in range(count):
+        cp, g_offset, w, h, *_ = GLYPH.unpack_from(data, HEADER.size + i * GLYPH.size)
+        assert cp > previous
         assert g_offset == offset
+        previous = cp
+        seen.add(cp)
         offset += (w + 7) // 8 * h
+    assert ALWAYS | INVISIBLE | set(SPACES) <= seen
+    assert set(map(ord, "āǎǐǔőŞțЖλế•€™")) <= seen  # Literata has these
+    assert 0x4E2D not in seen
     assert len(data) == HEADER.size + count * GLYPH.size + offset
     print(f"selftest OK: {count} glyphs, {len(data)} bytes")
 
