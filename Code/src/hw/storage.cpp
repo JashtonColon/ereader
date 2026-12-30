@@ -54,6 +54,18 @@ bool storage_write_atomic(const char* path, const std::string& data) {
     return SD.rename(tmp.c_str(), path);
 }
 
+std::vector<std::string> storage_list(const char* dir) {
+    std::vector<std::string> names;
+    File d = SD.open(dir);
+    if (!d || !d.isDirectory()) return names;
+    while (File f = d.openNextFile()) {
+        if (!f.isDirectory()) names.push_back(f.name());
+    }
+    return names;
+}
+
+File storage_open(const char* path) { return SD.open(path); }
+
 size_t SdSource::read(size_t off, uint8_t* buf, size_t n) {
     return file_.seek(off) ? file_.read(buf, n) : 0;
 }
