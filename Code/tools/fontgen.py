@@ -26,7 +26,9 @@ from PIL import Image, ImageDraw, ImageFont
 HEADER = struct.Struct("<4sBBBBH")
 GLYPH = struct.Struct("<IIBBbbBB")
 VERSION = 1
-THRESHOLD = 128
+# Pixels at least this dark (out of 255) become ink. Lower is thicker. At 128, the middle, thin strokes
+# and serifs break up into weak edges.
+THRESHOLD = 50
 SOFT_HYPHEN = 0xAD
 
 CODEPOINTS = sorted(

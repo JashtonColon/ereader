@@ -1,4 +1,4 @@
-"""Makes the small EPUBs that test/test_epub uses.
+"""Makes the small EPUBs that test/test_epub and test/test_reader use.
 
 Usage (from the Code folder): python tools/make_test_epubs.py
 """
@@ -128,6 +128,17 @@ def main():
         ("META-INF/container.xml", container("OEBPS/content.opf")),
         ("OEBPS/content.opf", opf("Missing Chapter", ["ch1.xhtml", "ch2.xhtml"])),
         ("OEBPS/ch1.xhtml", ch1),
+    ])
+
+    cover = '<html><body><img src="cover.jpg"/></body></html>'
+    write_epub("blanks", [
+        ("META-INF/container.xml", container("content.opf")),
+        ("content.opf", opf("Blank Chapters", [f"ch{n}.xhtml" for n in range(1, 6)])),
+        ("ch1.xhtml", cover),
+        ("ch2.xhtml", chapter("One", "Text.")),
+        ("ch3.xhtml", cover),
+        ("ch4.xhtml", chapter("Two", "Text.")),
+        ("ch5.xhtml", cover),
     ])
 
     line = "This chapter is much too long. "
