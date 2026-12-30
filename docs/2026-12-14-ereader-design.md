@@ -51,17 +51,56 @@ Builder background: can solder and knows C/C++ and Arduino. Has never designed a
 |---|---|---|
 | MCU | ESP32-S3 DevKitC-1 **N16R8** (16 MB flash, 8 MB PSRAM) | PSRAM holds the framebuffer plus a whole chapter; the same chip goes on the final board as a module |
 | Display | Good Display **GDEQ0426T82-FL01C**, 4.26" 800×480, SSD1677 controller, SPI, factory-bonded warm/cool front light (7 LEDs, 6-pin FPC, ≤15 V / ≤15 mA) | Has its own controller, so you just send pixels; the front light can't be bought separately, so get the bonded version |
-| Front-light driver | Small boost LED driver per color channel, PWM dimming from the ESP32 (exact IC chosen from the panel datasheet) | The LEDs need up to ~15 V from a 3.7 V battery |
+| Front-light driver | One MT3608 boost module set to 15 V, with a 220 Ω resistor and a 2N7000 per color, PWM dimming from the ESP32 (see [Front-light circuit](#front-light-circuit)) | The LEDs need about 15 V from a 3.7 V battery |
 | Display adapter | Good Display **DESPI-C02** (24-pin FPC to header) | Supplies the panel's boost circuit; its schematic becomes the reference for the board |
 | Storage | microSD breakout (SPI) | |
 | Buttons | 3–4 tactile switches (next, prev, menu/select; optional power) | |
 | Power | 3.7 V LiPo ~1000–1500 mAh + TP4056 charger module (with protection) | |
 
+### Front-light circuit
+
+Status: chosen from the datasheets on 2026-12-30. Not built or measured yet.
+
+**The LEDs.** Good Display's [specification](https://ae-pic-a1.aliexpress-media.com/kf/Sdfd64d8abf764f209c7525b473549385f.pdf) says "5 dies in serial, 15V(Typ.)", and the [product page](https://www.good-display.com/product/1208.html) says at most 15 V and 15 mA for each color. The same page counts "7 LEDs" and says both "series" and "parallel", so the numbers below are checked by measuring.
+
+**Breadboard: one MT3608 module for both colors.**
+
+```
+dev kit 5V ── IN+ [MT3608, set to 15.0 V] OUT+ ──┬── 220 Ω ── C+ (cool) C- ── drain  Q1 2N7000
+dev kit GND ─ IN- [                     ] OUT- ─┐└── 220 Ω ── W+ (warm) W- ── drain  Q2 2N7000
+                                                └── GND ── source of Q1 and Q2
+
+GPIO 16 (cool) ── gate of Q1, and 100k from that gate to GND
+GPIO 15 (warm) ── gate of Q2, and 100k from that gate to GND
+```
+
+- The 220 Ω keeps the current at or under 15 mA if the LEDs drop at least 11.7 V, because (15 - 11.7) / 220 = 15 mA. Five white LEDs normally drop more than that. The price is less light: if the LEDs drop 14 V, they get about 4.5 mA. If that's too dim, use the measured voltage to pick a smaller resistor.
+- The 100k resistors keep the light off while the ESP32 starts or sleeps.
+- The 2N7000 can need up to 3.0 V at its gate to start conducting ([datasheet](https://www.onsemi.com/download/data-sheet/pdf/2n7000-d.pdf)), and the ESP32 gives 3.3 V. Most work, but a bad one makes the light dim. The test below finds it.
+- The module uses about 1 mA even with the light off, which will show in the sleep current.
+
+**Test it before connecting the panel:**
+
+1. With nothing on the output, turn the module's screw until it gives 15.0 V, and no more. New modules can start much higher, and up to 28 V would destroy the LEDs.
+2. Put a 1k resistor in place of each color's LEDs, with the multimeter in series. At brightness 10, set warmth to 0 for cool and 10 for warm. Expect about 12 mA. If it's lower, measure from the 2N7000's drain to GND: more than 0.3 V means that transistor isn't turning on fully, so swap it.
+3. Find the FPC's pins on the drawing that comes with your panel. **Don't trust one from the internet:** [another project](https://github.com/iandchasse/silkscreen-pcb/blob/master/docs/HARDWARE.md) measured `1 C+, 2 C-, 3 NC, 4 NC, 5 W+, 6 W-`, but found a supplier drawing with the order reversed. To check, put 10k in series with the 15 V, which limits it to 1.5 mA, and see which pair glows.
+4. Unplug the power and wait until the output is under 1 V before plugging in the FPC. Do the same before unplugging it.
+5. Connect one color, start at brightness 1, and measure the current at every step up to 10. Stop if it goes over 15 mA. Then do the other color.
+
+**Firmware.** PWM at 25 kHz, which can't be heard or seen. Warm and cool share one total, so together they never draw more than one color at full brightness. `/settings.txt` holds `brightness warmth`, each from 0 to 10.
+
+**Custom board: one TPS61169 per color, with a 15 Ω sense resistor.** It holds the current steady as the LEDs warm up and the battery drains, which the resistor circuit doesn't, and it shuts down when the light is off. From its [datasheet](https://www.ti.com/lit/gpn/TPS61169):
+
+- It runs from 2.7 to 5.5 V, so a battery is enough.
+- 204 mV / 15 Ω = 13.6 mA, and 14.7 mA at the top of its tolerance (220 mV).
+- It takes PWM from 5 to 100 kHz, so the firmware stays the same.
+- **With no panel connected, its output rises to about 37.5 V** (39 V at most) before it protects itself. That breaks this project's 15 V limit for an open output, which is why it isn't on the breadboard. The board needs a 50 V output capacitor, and the panel must never be plugged in while it's powered.
+
 ### Stage 3: custom board (KiCad)
 
 - ESP32-S3-WROOM-1 N16R8 module.
 - Panel FPC connector and boost circuit copied from the DESPI-C02 schematic.
-- 6-pin front-light FPC connector and the two LED driver channels proven on the breadboard.
+- 6-pin front-light FPC connector and two constant-current LED drivers (see [Front-light circuit](#front-light-circuit)). They aren't the breadboard circuit, so test one on a breakout before ordering the board.
 - LiPo charger IC (e.g. MCP73831), low-quiescent 3.3 V LDO, battery voltage divider to an ADC pin.
 - USB-C for charging and flashing (ESP32-S3 native USB, no USB-UART chip).
 - microSD socket, buttons, JST battery connector.

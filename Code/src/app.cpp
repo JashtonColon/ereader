@@ -6,8 +6,10 @@
 #include <string>
 
 #include "hw/buttons.h"
+#include "hw/frontlight.h"
 #include "hw/storage.h"
 #include "ui/library.h"
+#include "ui/light_screen.h"
 #include "ui/menu.h"
 #include "ui/reader.h"
 #include "ui/screen.h"
@@ -17,9 +19,11 @@ enum class State : uint8_t {
     Library,
     Reading,
     Menu,
+    Light,  // over the library or a page
     Error,  // a message about one book; any button goes back to the library
 };
 static State state = State::Stopped;
+static State beforeLight = State::Library;  // where closing the light screen goes back to
 
 static void showLibrary() {
     state = State::Library;
@@ -31,7 +35,14 @@ static void showBookError(const std::string& err) {
     screen_message(library_selected(), err + "\n\nPress any button to go back.");
 }
 
+static void openLight() {
+    beforeLight = state;
+    state = State::Light;
+    light_screen_open();
+}
+
 void app_begin() {
+    light_begin();
     buttons_begin();
     screen_begin();
     if (!storage_begin()) {
@@ -40,6 +51,7 @@ void app_begin() {
                        "Then press RST.");
         return;
     }
+    light_screen_restore();
     std::string err;
     if (!screen_load_fonts(kDefaultFontSize, err)) {
         screen_message("Fonts missing", err);
@@ -63,6 +75,10 @@ void app_tick() {
         case State::Stopped:
             break;
         case State::Library:
+            if (button == Btn::MenuLong) {
+                openLight();
+                break;
+            }
             if (!library_button(button)) break;
             if (reader_open(library_selected(), err)) {
                 state = State::Reading;
@@ -74,6 +90,8 @@ void app_tick() {
             if (button == Btn::Menu) {
                 state = State::Menu;
                 menu_open();
+            } else if (button == Btn::MenuLong) {
+                openLight();
             } else if (!reader_button(button, err)) {
                 showBookError(err);
             }
@@ -93,6 +111,15 @@ void app_tick() {
                 case MenuResult::Failed:
                     showBookError(err);
                     break;
+            }
+            break;
+        case State::Light:
+            if (light_screen_button(button)) break;
+            state = beforeLight;
+            if (state == State::Reading) {
+                reader_draw();
+            } else {
+                library_draw();
             }
             break;
         case State::Error:
