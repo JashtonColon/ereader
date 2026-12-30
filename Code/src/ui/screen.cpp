@@ -6,9 +6,11 @@
 #include <utility>
 #include <vector>
 
+#include "../hw/power.h"
 #include "../hw/ssd1677.h"
 #include "../hw/storage.h"
 #include "../test_font.h"
+#include "battery.h"
 
 static constexpr int kShowsPerFullRefresh = 10;
 static constexpr int kFooterBaseline = Canvas::H - 14;
@@ -62,8 +64,9 @@ bool screen_load_fonts(uint8_t size, std::string& err) {
 
 uint8_t screen_font_size() { return fontSize; }
 
-void screen_show() {
+static void show(bool forceFull) {
     static int shows = 0;
+    if (forceFull) shows = 0;
     const uint32_t start = millis();
     const bool full = shows++ % kShowsPerFullRefresh == 0;
     if (full) {
@@ -74,7 +77,9 @@ void screen_show() {
     Serial.printf("screen: %lu ms%s\n", (unsigned long)(millis() - start), full ? " (full refresh)" : "");
 }
 
-void screen_message(const std::string& title, const std::string& text) {
+void screen_show() { show(false); }
+
+static void drawMessage(const std::string& title, const std::string& text) {
     Serial.printf("%s: %s\n", title.c_str(), text.c_str());
     const FontSet set{{&smallFont, &smallFont, &smallFont, &smallFont}};
     LayoutParams params;
@@ -84,10 +89,23 @@ void screen_message(const std::string& title, const std::string& text) {
                               {BlockKind::Paragraph, {{text, Style::Regular}}}},
                              set, params)[0],
                     set);
+}
+
+void screen_message(const std::string& title, const std::string& text) {
+    drawMessage(title, text);
     screen_show();
 }
 
-void screen_footer(const std::string& text) {
+void screen_sleep(const std::string& title, const std::string& text) {
+    drawMessage(title, text);
+    show(true);
+    display.sleep();
+}
+
+void screen_footer(const std::string& message) {
+    std::string text = message;
+    const int mv = battery_mv();
+    if (mv > 0) text += " \xC2\xB7 " + std::to_string(battery_pct(mv)) + "%";
     const int x = (Canvas::W - smallFont.textWidth(text.data(), text.size())) / 2;
     canvas.drawText(x, kFooterBaseline, text.data(), text.size(), smallFont);
 }

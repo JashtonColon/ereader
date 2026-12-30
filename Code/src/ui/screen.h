@@ -34,7 +34,12 @@ void screen_show();
 // Fills the screen with a title and a message, in smallFont.
 void screen_message(const std::string& title, const std::string& text);
 
-// One small centered line at the bottom of the canvas, below the page's text.
+// The same, but with a full refresh, and then switches the display to its lowest power. The message
+// stays on the screen.
+void screen_sleep(const std::string& title, const std::string& text);
+
+// One small centered line at the bottom of the canvas, below the page's text. The battery level is
+// added at the end.
 void screen_footer(const std::string& text);
 
 // Shows a list with a title and a footer, turned to the part with the cursor. `row` gives a row's

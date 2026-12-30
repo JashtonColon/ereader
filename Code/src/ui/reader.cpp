@@ -109,6 +109,10 @@ bool reader_next_font_size(std::string& warning, std::string& err) {
 
 const BookReader& reader_book() { return reader; }
 
+void reader_retry_save() {
+    if (!placeSaved) saveProgress();
+}
+
 void reader_close() {
     reader.close();
     source.reset();

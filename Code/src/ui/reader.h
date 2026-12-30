@@ -23,4 +23,7 @@ bool reader_next_font_size(std::string& warning, std::string& err);
 void reader_draw();
 const BookReader& reader_book();  // the open book, for its chapters and the place in it
 
+// Tries again to save the place, if the last save failed. Only while a book is open.
+void reader_retry_save();
+
 void reader_close();
