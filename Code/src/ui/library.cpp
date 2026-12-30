@@ -8,12 +8,6 @@
 #include "../hw/storage.h"
 #include "screen.h"
 
-static constexpr int kMarginX = 24;
-static constexpr int kTextX = 40;  // leaves room for the cursor
-static constexpr int kListTop = 88;
-static constexpr int kRowHeight = 48;
-static constexpr size_t kRows = (Canvas::H - 40 - kListTop) / kRowHeight;
-
 static std::vector<std::string> books;
 static size_t cursor = 0;
 
@@ -38,31 +32,17 @@ void library_draw() {
         screen_message("No books yet", "Copy .epub files to /books on the SD card, then press RST.");
         return;
     }
-    const Font& regular = *readingFonts.f[size_t(Style::Regular)];
-    const Font& bold = *readingFonts.f[size_t(Style::Bold)];
-    canvas.clear();
-    canvas.drawText(kMarginX, 48, "Library", 7, bold);
-    canvas.fillRect(kMarginX, 64, Canvas::W - 2 * kMarginX, 2, true);
-
-    const size_t first = cursor / kRows * kRows;
-    for (size_t i = first; i < std::min(first + kRows, books.size()); i++) {
-        const int top = kListTop + int(i - first) * kRowHeight;
-        const Font& font = i == cursor ? bold : regular;
-        if (i == cursor) canvas.fillRect(kMarginX, top, 6, kRowHeight - 12, true);
-        const std::string name =
-            fit_text(books[i].substr(0, books[i].size() - 5), font, Canvas::W - kMarginX - kTextX);
-        canvas.drawText(kTextX, top + 27, name.data(), name.size(), font);
-    }
-    screen_footer("book " + std::to_string(cursor + 1) + "/" + std::to_string(books.size()));
-    screen_show();
+    screen_list(
+        "Library", books.size(), cursor,
+        [](size_t i) { return books[i].substr(0, books[i].size() - 5); },
+        "book " + std::to_string(cursor + 1) + "/" + std::to_string(books.size()));
 }
 
 bool library_button(Btn button) {
     if (books.empty()) return false;
     if (button == Btn::Menu) return true;
     const size_t before = cursor;
-    if (button == Btn::Next) cursor = (cursor + 1) % books.size();
-    if (button == Btn::Prev) cursor = (cursor + books.size() - 1) % books.size();
+    cursor = list_move(cursor, books.size(), button);
     if (cursor != before) library_draw();
     return false;
 }

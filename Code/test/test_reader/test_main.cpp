@@ -8,7 +8,7 @@
 
 using Turn = BookReader::Turn;
 
-static std::vector<uint8_t> fontData;
+static std::vector<uint8_t> fontData, bigFontData;
 static Font font;
 static const FontSet fs{{&font, &font, &font, &font}};
 static LayoutParams params;
@@ -123,8 +123,105 @@ void test_blank_chapters_are_skipped() {
     TEST_ASSERT_EQUAL(1, reader.chapterIndex());
 }
 
+void test_go_to_chapter() {
+    TEST_ASSERT_TRUE(open("nonav"));
+    TEST_ASSERT_TRUE(reader.goTo(2, err));
+    TEST_ASSERT_EQUAL(2, reader.chapterIndex());
+    TEST_ASSERT_EQUAL(0, reader.pageIndex());
+    TEST_ASSERT_TRUE(page_has("Counting"));
+    TEST_ASSERT_TRUE(reader.goTo(0, err));
+    TEST_ASSERT_TRUE(page_has("Chapter One"));
+
+    // The cover has no text, so the first chapter opens.
+    TEST_ASSERT_TRUE(open("blanks"));
+    TEST_ASSERT_TRUE(reader.goTo(0, err));
+    TEST_ASSERT_EQUAL(1, reader.chapterIndex());
+
+    TEST_ASSERT_TRUE(open("broken"));
+    TEST_ASSERT_FALSE(reader.goTo(1, err));
+    TEST_ASSERT_TRUE(err.size() > 0);
+}
+
+// True if the text at `pos` is on the page.
+static bool page_covers(Pos pos) {
+    const Pos start = reader.page().start;
+    if (pos.block != start.block || pos.byte < start.byte) return false;
+    if (reader.pageIndex() + 1 == reader.pageCount()) return true;
+    TEST_ASSERT_EQUAL(int(Turn::Moved), int(reader.next(err)));
+    const bool covers = pos.byte < reader.page().start.byte;
+    TEST_ASSERT_EQUAL(int(Turn::Moved), int(reader.prev(err)));
+    TEST_ASSERT_EQUAL(start.byte, reader.page().start.byte);
+    return covers;
+}
+
+void test_font_size_change_keeps_place() {
+    TEST_ASSERT_TRUE(open("nonav"));
+    TEST_ASSERT_TRUE(reader.goTo(2, err));
+    for (int i = 0; i < 40; i++) TEST_ASSERT_EQUAL(int(Turn::Moved), int(reader.next(err)));
+    const Pos place = reader.pos();
+    const size_t page = reader.pageIndex(), count = reader.pageCount();
+
+    // Round and round through the sizes, the place doesn't drift.
+    const std::vector<uint8_t> small = fontData;
+    for (int round = 0; round < 5; round++) {
+        for (const std::vector<uint8_t>& data : {bigFontData, small}) {
+            fontData = data;
+            TEST_ASSERT_TRUE(font.load(fontData.data(), fontData.size()));
+            TEST_ASSERT_TRUE(reader.relayout(err));
+            TEST_ASSERT_EQUAL(2, reader.chapterIndex());
+            TEST_ASSERT_EQUAL(place.block, reader.pos().block);
+            TEST_ASSERT_EQUAL(place.byte, reader.pos().byte);
+        }
+        TEST_ASSERT_EQUAL(page, reader.pageIndex());
+        TEST_ASSERT_EQUAL(count, reader.pageCount());
+    }
+
+    // With the big font the same text is on the page, also after closing and opening the book.
+    fontData = bigFontData;
+    TEST_ASSERT_TRUE(font.load(fontData.data(), fontData.size()));
+    TEST_ASSERT_TRUE(reader.relayout(err));
+    const size_t bigPage = reader.pageIndex();
+    TEST_ASSERT_TRUE(reader.pageCount() > count);
+    const Progress saved{2, reader.pos(), 2};
+    TEST_ASSERT_TRUE(page_covers(place));
+    TEST_ASSERT_TRUE(open("nonav", &saved));
+    TEST_ASSERT_EQUAL(bigPage, reader.pageIndex());
+    TEST_ASSERT_EQUAL(place.byte, reader.pos().byte);
+
+    fontData = small;
+    TEST_ASSERT_TRUE(font.load(fontData.data(), fontData.size()));
+}
+
+void test_toc_index() {
+    TEST_ASSERT_TRUE(open("mini"));
+    TEST_ASSERT_EQUAL(0, reader.tocIndex());
+    TEST_ASSERT_TRUE(reader.goTo(1, err));
+    TEST_ASSERT_EQUAL(1, reader.tocIndex());
+}
+
+void test_chapter_at_percent() {
+    TEST_ASSERT_EQUAL(0, chapter_at_percent(0, 20));
+    TEST_ASSERT_EQUAL(9, chapter_at_percent(50, 20));
+    TEST_ASSERT_EQUAL(19, chapter_at_percent(100, 20));
+    TEST_ASSERT_EQUAL(0, chapter_at_percent(100, 1));
+    TEST_ASSERT_EQUAL(0, chapter_at_percent(100, 0));
+}
+
+// The 16 pixel font with every character and line 1.5 times as big, but the same drawings.
+static std::vector<uint8_t> enlarge(std::vector<uint8_t> d) {
+    d[5] = uint8_t(d[5] * 3 / 2);
+    const size_t count = size_t(d[8] | (d[9] << 8));
+    for (size_t i = 0; i < count; i++) {
+        uint8_t& advance = d[10 + i * 14 + 12];
+        advance = uint8_t(advance * 3 / 2);
+    }
+    return d;
+}
+
 int main() {
     fontData = read_file("test/fixtures/test-16.fnt");
+    if (fontData.size() < 10) return 1;
+    bigFontData = enlarge(fontData);
     if (!font.load(fontData.data(), fontData.size())) return 1;
     UNITY_BEGIN();
     RUN_TEST(test_turns_through_book_and_back);
@@ -133,5 +230,9 @@ int main() {
     RUN_TEST(test_missing_chapter_fails_with_message);
     RUN_TEST(test_not_an_epub);
     RUN_TEST(test_blank_chapters_are_skipped);
+    RUN_TEST(test_go_to_chapter);
+    RUN_TEST(test_font_size_change_keeps_place);
+    RUN_TEST(test_toc_index);
+    RUN_TEST(test_chapter_at_percent);
     return UNITY_END();
 }
