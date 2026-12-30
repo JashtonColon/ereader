@@ -85,13 +85,19 @@ bool reader_button(Btn button, std::string& err) {
     return true;
 }
 
-bool reader_go_to(size_t chapter, std::string& err) {
-    if (!reader.goTo(chapter, err)) {
+static bool afterJump(bool ok) {
+    if (ok) {
+        saveProgress();
+    } else {
         reader_close();
-        return false;
     }
-    saveProgress();
-    return true;
+    return ok;
+}
+
+bool reader_go_to(size_t chapter, std::string& err) { return afterJump(reader.goTo(chapter, err)); }
+
+bool reader_go_to_entry(size_t tocIndex, std::string& err) {
+    return afterJump(reader.goToEntry(tocIndex, err));
 }
 
 bool reader_next_font_size(std::string& warning, std::string& err) {

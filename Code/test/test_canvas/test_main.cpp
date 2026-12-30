@@ -130,6 +130,18 @@ void test_draw_text_advances() {
     TEST_ASSERT_EQUAL_MEMORY(together.data(), buf, Canvas::kBufferSize);
 }
 
+// "e" and a separate accent (U+0301) takes the same space as "e", with the accent above it.
+void test_accent_goes_on_the_letter_before() {
+    const Glyph& e = *font.glyph('e');
+    c.drawText(100, 200, "e", 1, font);
+    const int plain = ink_count();
+    c.drawText(100, 200, "e\xCC\x81", 3, font);
+    const int accent = ink_count() - plain;
+    TEST_ASSERT_TRUE(accent > 0);
+    TEST_ASSERT_EQUAL(accent, ink_count_in(100 + e.xoff, 180, e.w, 20 + e.yoff));
+    TEST_ASSERT_EQUAL(font.textWidth("e", 1), font.textWidth("e\xCC\x81", 3));
+}
+
 void test_unloaded_font_draws_nothing() {
     Font none;
     c.drawText(10, 30, "A", 1, none);
@@ -168,6 +180,7 @@ int main() {
     RUN_TEST(test_draw_text_puts_ink);
     RUN_TEST(test_draw_text_matches_glyph);
     RUN_TEST(test_draw_text_advances);
+    RUN_TEST(test_accent_goes_on_the_letter_before);
     RUN_TEST(test_unloaded_font_draws_nothing);
     RUN_TEST(test_draw_page);
     return UNITY_END();

@@ -9,6 +9,7 @@
 struct TocEntry {
     std::string title;
     size_t spineIndex;
+    std::string anchor;  // the id of the element it points to in that chapter; empty for the start
 };
 
 struct Book {
