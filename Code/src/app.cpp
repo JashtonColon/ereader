@@ -8,6 +8,7 @@
 #include "hw/buttons.h"
 #include "hw/storage.h"
 #include "ui/library.h"
+#include "ui/menu.h"
 #include "ui/reader.h"
 #include "ui/screen.h"
 
@@ -15,6 +16,7 @@ enum class State : uint8_t {
     Stopped,  // something the reader has to fix first, such as no SD card
     Library,
     Reading,
+    Menu,
     Error,  // a message about one book; any button goes back to the library
 };
 static State state = State::Stopped;
@@ -39,7 +41,7 @@ void app_begin() {
         return;
     }
     std::string err;
-    if (!screen_load_fonts(err)) {
+    if (!screen_load_fonts(kDefaultFontSize, err)) {
         screen_message("Fonts missing", err);
         return;
     }
@@ -69,11 +71,28 @@ void app_tick() {
             }
             break;
         case State::Reading:
-            if (button == Btn::Menu) {  // until there is a menu
-                reader_close();
-                showLibrary();
+            if (button == Btn::Menu) {
+                state = State::Menu;
+                menu_open();
             } else if (!reader_button(button, err)) {
                 showBookError(err);
+            }
+            break;
+        case State::Menu:
+            switch (menu_button(button, err)) {
+                case MenuResult::Stay:
+                    break;
+                case MenuResult::Read:
+                    state = State::Reading;
+                    reader_draw();
+                    break;
+                case MenuResult::Library:
+                    reader_close();
+                    showLibrary();
+                    break;
+                case MenuResult::Failed:
+                    showBookError(err);
+                    break;
             }
             break;
         case State::Error:

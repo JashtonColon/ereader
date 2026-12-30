@@ -28,8 +28,22 @@ public:
     Turn next(std::string& err);
     Turn prev(std::string& err);
 
+    // Jumps to the first page of a chapter, or of the next one with text if it has none.
+    bool goTo(size_t chapter, std::string& err);
+
+    // Splits the chapter into pages again, after the fonts have changed. The page that opens has
+    // the text at pos() on it.
+    bool relayout(std::string& err);
+
+    // The table of contents entry to highlight: the one for this chapter, or else for the closest
+    // chapter before it.
+    size_t tocIndex() const;
+
     // Only while a book is open.
     const Page& page() const { return pages_[page_]; }
+    // The place to save. After relayout() it can be in the middle of the page: it stays where it
+    // was, so that trying out font sizes doesn't move the reader back a bit each time.
+    Pos pos() const { return pos_; }
     size_t pageIndex() const { return page_; }
     size_t pageCount() const { return pages_.size(); }
     size_t chapterIndex() const { return chapter_; }
@@ -37,6 +51,7 @@ public:
 
 private:
     bool load(size_t chapter, std::string& err);
+    void turnTo(size_t page);
     bool loadSkippingBlank(size_t chapter, int step, std::string& err);
 
     ZipReader zip_;
@@ -46,4 +61,9 @@ private:
     size_t chapter_ = 0;
     std::vector<Page> pages_;  // of this chapter; empty when no book is open
     size_t page_ = 0;
+    Pos pos_{0, 0};
 };
+
+// The chapter that is `percent` of the way through a book, counted in chapters: the first at 0,
+// the last at 100.
+size_t chapter_at_percent(int percent, size_t chapterCount);

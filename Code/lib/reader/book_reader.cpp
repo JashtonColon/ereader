@@ -26,7 +26,8 @@ bool BookReader::open(ByteSource& src, const FontSet& fonts, const LayoutParams&
 
     if (saved && saved->chapter < book_.spine.size()) {
         if (!load(saved->chapter, err)) return false;
-        page_ = page_for_pos(pages_, saved->pos);
+        pos_ = saved->pos;
+        page_ = page_for_pos(pages_, pos_);
         return true;
     }
     return loadSkippingBlank(0, 1, err);
@@ -37,11 +38,12 @@ void BookReader::close() {
     book_ = Book();
     std::vector<Page>().swap(pages_);
     chapter_ = page_ = 0;
+    pos_ = {0, 0};
 }
 
 BookReader::Turn BookReader::next(std::string& err) {
     if (page_ + 1 < pages_.size()) {
-        page_++;
+        turnTo(page_ + 1);
         return Turn::Moved;
     }
     if (chapter_ + 1 >= book_.spine.size()) return Turn::NoMore;
@@ -50,13 +52,41 @@ BookReader::Turn BookReader::next(std::string& err) {
 
 BookReader::Turn BookReader::prev(std::string& err) {
     if (page_ > 0) {
-        page_--;
+        turnTo(page_ - 1);
         return Turn::Moved;
     }
     if (chapter_ == 0) return Turn::NoMore;
     if (!loadSkippingBlank(chapter_ - 1, -1, err)) return Turn::Failed;
-    page_ = pages_.size() - 1;
+    turnTo(pages_.size() - 1);
     return Turn::Moved;
+}
+
+bool BookReader::goTo(size_t chapter, std::string& err) { return loadSkippingBlank(chapter, 1, err); }
+
+bool BookReader::relayout(std::string& err) {
+    const Pos keep = pos_;
+    if (!load(chapter_, err)) return false;
+    pos_ = keep;
+    page_ = page_for_pos(pages_, keep);
+    return true;
+}
+
+size_t BookReader::tocIndex() const {
+    size_t best = 0;
+    bool found = false;
+    for (size_t i = 0; i < book_.toc.size(); i++) {
+        const size_t chapter = book_.toc[i].spineIndex;
+        if (chapter <= chapter_ && (!found || chapter > book_.toc[best].spineIndex)) {
+            best = i;
+            found = true;
+        }
+    }
+    return best;
+}
+
+void BookReader::turnTo(size_t page) {
+    page_ = page;
+    pos_ = pages_[page].start;
 }
 
 // Opens a chapter at its first page.
@@ -70,7 +100,7 @@ bool BookReader::load(size_t chapter, std::string& err) {
             std::vector<uint8_t>().swap(xhtml);
             pages_ = paginate(blocks, fonts_, params_);
             chapter_ = chapter;
-            page_ = 0;
+            turnTo(0);
             return true;
         }
     } catch (const std::bad_alloc&) {
@@ -87,4 +117,8 @@ bool BookReader::loadSkippingBlank(size_t chapter, int step, std::string& err) {
         const bool isLast = step > 0 ? chapter + 1 >= book_.spine.size() : chapter == 0;
         if (!blank || isLast) return true;
     }
+}
+
+size_t chapter_at_percent(int percent, size_t chapterCount) {
+    return chapterCount == 0 ? 0 : (chapterCount - 1) * size_t(percent) / 100;
 }

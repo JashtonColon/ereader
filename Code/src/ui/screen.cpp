@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 #include "../hw/ssd1677.h"
@@ -11,10 +13,18 @@
 static constexpr int kShowsPerFullRefresh = 10;
 static constexpr int kFooterBaseline = Canvas::H - 14;
 
+// Lists.
+static constexpr int kMarginX = 24;
+static constexpr int kTextX = 40;  // leaves room for the cursor
+static constexpr int kListTop = 88;
+static constexpr int kRowHeight = 48;
+static constexpr size_t kRows = (Canvas::H - 40 - kListTop) / kRowHeight;
+
 static uint8_t frame[Canvas::kBufferSize];
 static Ssd1677 display;
 static std::vector<uint8_t> fontData[4];
 static Font fonts[4];
+static uint8_t fontSize = kDefaultFontSize;
 
 Canvas canvas(frame);
 const FontSet readingFonts{{&fonts[0], &fonts[1], &fonts[2], &fonts[3]}};
@@ -25,21 +35,32 @@ void screen_begin() {
     display.begin();
 }
 
-bool screen_load_fonts(std::string& err) {
+bool screen_load_fonts(uint8_t size, std::string& err) {
+    if (size == fontSize && !fontData[0].empty()) return true;
+    static const char* const kSizes[kFontSizes] = {"20", "24", "28"};
     static const char* const kStyles[] = {"regular", "italic", "bold", "bolditalic"};
+    std::vector<uint8_t> newData[4];
+    Font newFonts[4];
     for (int i = 0; i < 4; i++) {
-        const std::string path = std::string("/fonts/24-") + kStyles[i] + ".fnt";
-        if (!storage_read(path.c_str(), fontData[i])) {
+        const std::string path = std::string("/fonts/") + kSizes[size] + "-" + kStyles[i] + ".fnt";
+        if (!storage_read(path.c_str(), newData[i])) {
             err = "Can't read " + path + " on the SD card.";
             return false;
         }
-        if (!fonts[i].load(fontData[i].data(), fontData[i].size())) {
+        if (!newFonts[i].load(newData[i].data(), newData[i].size())) {
             err = path + " is damaged. Copy it to the SD card again.";
             return false;
         }
     }
+    for (int i = 0; i < 4; i++) {
+        fontData[i] = std::move(newData[i]);  // keeps its address, which the font points into
+        fonts[i] = std::move(newFonts[i]);
+    }
+    fontSize = size;
     return true;
 }
+
+uint8_t screen_font_size() { return fontSize; }
 
 void screen_show() {
     static int shows = 0;
@@ -69,6 +90,33 @@ void screen_message(const std::string& title, const std::string& text) {
 void screen_footer(const std::string& text) {
     const int x = (Canvas::W - smallFont.textWidth(text.data(), text.size())) / 2;
     canvas.drawText(x, kFooterBaseline, text.data(), text.size(), smallFont);
+}
+
+void screen_list(const std::string& title, size_t count, size_t cursor,
+                 const std::function<std::string(size_t)>& row, const std::string& footer) {
+    const Font& regular = *readingFonts.f[size_t(Style::Regular)];
+    const Font& bold = *readingFonts.f[size_t(Style::Bold)];
+    canvas.clear();
+    const std::string heading = fit_text(title, bold, Canvas::W - 2 * kMarginX);
+    canvas.drawText(kMarginX, 48, heading.data(), heading.size(), bold);
+    canvas.fillRect(kMarginX, 64, Canvas::W - 2 * kMarginX, 2, true);
+
+    const size_t first = cursor / kRows * kRows;
+    for (size_t i = first; i < std::min(first + kRows, count); i++) {
+        const int top = kListTop + int(i - first) * kRowHeight;
+        const Font& font = i == cursor ? bold : regular;
+        if (i == cursor) canvas.fillRect(kMarginX, top, 6, kRowHeight - 12, true);
+        const std::string text = fit_text(row(i), font, Canvas::W - kMarginX - kTextX);
+        canvas.drawText(kTextX, top + 27, text.data(), text.size(), font);
+    }
+    screen_footer(footer);
+    screen_show();
+}
+
+size_t list_move(size_t cursor, size_t count, Btn button) {
+    if (button == Btn::Next) return (cursor + 1) % count;
+    if (button == Btn::Prev) return (cursor + count - 1) % count;
+    return cursor;
 }
 
 std::string fit_text(const std::string& text, const Font& font, int width) {
