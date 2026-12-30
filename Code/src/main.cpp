@@ -1,108 +1,151 @@
 #include <Arduino.h>
+#include <esp_heap_caps.h>
+
+#include <algorithm>
+#include <new>
+#include <string>
+#include <vector>
 
 #include "canvas.h"
 #include "font.h"
-#include "hw/pins.h"
+#include "hw/buttons.h"
 #include "hw/ssd1677.h"
+#include "hw/storage.h"
+#include "layout.h"
 #include "test_font.h"
 
-// Display check: shows "hello", then moves a square across the screen without a full flash.
-// If the display doesn't answer, it becomes a wire tester instead: it prints what each display pin
-// is connected to, and prints it again whenever that changes.
+// Shows /test.txt from the SD card, one paragraph per line of the file. NEXT and PREV turn pages.
+
+static constexpr int kTurnsPerFullRefresh = 10;  // a full refresh clears the ghosting
 
 static uint8_t frame[Canvas::kBufferSize];
 static Canvas canvas(frame);
 static Ssd1677 display;
-static Font font;
 
-struct Wire {
-    const char* name;
-    int8_t pin;
-};
-static const Wire kWires[] = {
-    {"BUSY", pins::kEpdBusy}, {"RES", pins::kEpdRst},  {"D/C", pins::kEpdDc},
-    {"CS", pins::kEpdCs},     {"SDI", pins::kSpiMosi}, {"SCK", pins::kSpiSck},
-};
-static constexpr int kWireCount = sizeof kWires / sizeof kWires[0];
+static std::vector<uint8_t> fontData[4];
+static Font fonts[4];  // indexed by Style
+static const FontSet fontSet{{&fonts[0], &fonts[1], &fonts[2], &fonts[3]}};
 
-static bool testingWires = false;
+static std::vector<Page> pages;  // empty if something went wrong
+static size_t page = 0;
+static int turns = 0;
 
-// A pin that isn't connected to anything follows the chip's own weak pull-up or pull-down.
-// Only ever reads the pin, so it's safe whatever the pin is connected to.
-static const char* connectedTo(int8_t pin) {
-    pinMode(pin, INPUT_PULLUP);
-    delay(2);
-    const bool up = digitalRead(pin);
-    pinMode(pin, INPUT_PULLDOWN);
-    delay(2);
-    const bool down = digitalRead(pin);
-    if (up && down) return "3.3V";
-    if (!up && !down) return "GND";
-    return "nothing";
-}
-
-// An idle display holds BUSY at GND.
-static bool displayAnswers() {
-    pinMode(pins::kEpdRst, OUTPUT);
-    digitalWrite(pins::kEpdRst, LOW);
-    delay(10);
-    digitalWrite(pins::kEpdRst, HIGH);
-    delay(200);
-    const char* busy = connectedTo(pins::kEpdBusy);
-    Serial.printf("BUSY is connected to: %s\n", busy);
-    return strcmp(busy, "GND") == 0;
-}
-
-static void draw(int squareX) {
+// Uses the built-in font, because the ones on the card may be the problem.
+static void showError(const std::string& message) {
+    Serial.println(message.c_str());
+    Font font;
+    if (!font.load(test_16_fnt, test_16_fnt_len)) return;
+    const FontSet set{{&font, &font, &font, &font}};
     canvas.clear();
-    canvas.drawText(40, 60, "hello", 5, font);
-    canvas.fillRect(squareX, 100, 60, 60, true);
+    canvas.drawPage(paginate({{BlockKind::Paragraph, {{message, Style::Regular}}}}, set, {})[0], set);
+    display.showFull(canvas.panelBuffer());
+}
+
+static bool loadFonts(std::string& err) {
+    static const char* const kStyles[] = {"regular", "italic", "bold", "bolditalic"};
+    for (int i = 0; i < 4; i++) {
+        const std::string path = std::string("/fonts/24-") + kStyles[i] + ".fnt";
+        if (!storage_read(path.c_str(), fontData[i])) {
+            err = "Can't read " + path + " on the SD card.";
+            return false;
+        }
+        if (!fonts[i].load(fontData[i].data(), fontData[i].size())) {
+            err = path + " is damaged. Copy it to the SD card again.";
+            return false;
+        }
+    }
+    return true;
+}
+
+static std::vector<Block> textToBlocks(const std::vector<uint8_t>& text) {
+    std::vector<Block> blocks;
+    auto from = text.begin();
+    static const uint8_t kBom[] = {0xEF, 0xBB, 0xBF};  // Windows puts this at the start of some files
+    if (text.size() >= 3 && std::equal(kBom, kBom + 3, from)) from += 3;
+    while (from != text.end()) {
+        const auto lineEnd = std::find(from, text.end(), '\n');
+        auto to = lineEnd;
+        if (to != from && to[-1] == '\r') --to;
+        if (to != from) blocks.push_back({BlockKind::Paragraph, {{std::string(from, to), Style::Regular}}});
+        from = lineEnd == text.end() ? lineEnd : lineEnd + 1;
+    }
+    return blocks;
+}
+
+static bool openText(std::string& err) {
+    try {
+        std::vector<uint8_t> text;
+        if (!storage_read("/test.txt", text)) {
+            err = "Can't read /test.txt on the SD card.";
+            return false;
+        }
+        const std::vector<Block> blocks = textToBlocks(text);
+        std::vector<uint8_t>().swap(text);  // pages need the memory
+        pages = paginate(blocks, fontSet, {});
+        return true;
+    } catch (const std::bad_alloc&) {
+        err = "/test.txt is too big to open.";
+        return false;
+    }
+}
+
+static void showPage(bool full) {
+    const uint32_t start = millis();
+    canvas.clear();
+    canvas.drawPage(pages[page], fontSet);
+    if (full) {
+        display.showFull(canvas.panelBuffer());
+    } else {
+        display.showPartial(canvas.panelBuffer());
+    }
+    Serial.printf("page %u of %u: %lu ms%s\n", unsigned(page + 1), unsigned(pages.size()),
+                  (unsigned long)(millis() - start), full ? " (full refresh)" : "");
 }
 
 void setup() {
     Serial.begin(115200);
     delay(500);  // time for the serial monitor to catch the first lines
-    if (!font.load(test_16_fnt, test_16_fnt_len)) {
-        Serial.println("the built-in font is broken");
-        return;
-    }
-    if (!displayAnswers()) {
-        Serial.println("The display doesn't answer. Wire tester on:");
-        testingWires = true;
-        return;
-    }
-
+    buttons_begin();
     display.begin();
-    draw(40);
-    uint32_t start = millis();
-    display.showFull(canvas.panelBuffer());
-    Serial.printf("full refresh: %lu ms\n", (unsigned long)(millis() - start));
-    delay(2000);
 
-    for (int i = 1; i <= 5; i++) {
-        draw(40 + i * 60);
-        start = millis();
-        display.showPartial(canvas.panelBuffer());
-        Serial.printf("partial refresh %d: %lu ms\n", i, (unsigned long)(millis() - start));
+    if (!storage_begin()) {
+        showError("Can't read the SD card. Check that it's in, that it's FAT32, and the wiring. "
+                  "Then press RST.");
+        return;
     }
-    display.sleep();
-    Serial.println("done");
+    std::string err;
+    if (!loadFonts(err)) {
+        showError(err);
+        return;
+    }
+
+    // A book is thousands of small strings. Without this they fill the chip's own memory, which the
+    // rest of the program needs, before they go to the 8 MB PSRAM.
+    heap_caps_malloc_extmem_enable(16);
+    const uint32_t start = millis();
+    if (!openText(err)) {
+        showError(err);
+        return;
+    }
+    Serial.printf("opened in %lu ms, %u KB of PSRAM left\n", (unsigned long)(millis() - start),
+                  unsigned(ESP.getFreePsram() / 1024));
+    showPage(true);
 }
 
 void loop() {
-    delay(200);
-    if (!testingWires) return;
+    delay(5);
+    const Btn button = buttons_poll();
+    if (button == Btn::None) return;
+    static const char* const kNames[] = {"", "NEXT", "PREV", "MENU", "MENU (long)"};
+    Serial.println(kNames[size_t(button)]);
 
-    static const char* last[kWireCount] = {};
-    bool changed = false;
-    for (int i = 0; i < kWireCount; i++) {
-        const char* now = connectedTo(kWires[i].pin);
-        if (last[i] == nullptr || strcmp(now, last[i]) != 0) changed = true;
-        last[i] = now;
+    if (button == Btn::Next && page + 1 < pages.size()) {
+        page++;
+    } else if (button == Btn::Prev && page > 0) {
+        page--;
+    } else {
+        return;
     }
-    if (!changed) return;
-    for (int i = 0; i < kWireCount; i++) {
-        Serial.printf("%s (%d): %s   ", kWires[i].name, kWires[i].pin, last[i]);
-    }
-    Serial.println();
+    turns++;
+    showPage(turns % kTurnsPerFullRefresh == 0);
 }
