@@ -48,4 +48,11 @@ bool library_button(Btn button) {
     return false;
 }
 
+bool library_select(const std::string& file) {
+    const auto it = std::find(books.begin(), books.end(), file);
+    if (it == books.end()) return false;
+    cursor = size_t(it - books.begin());
+    return true;
+}
+
 const std::string& library_selected() { return books[cursor]; }

@@ -20,7 +20,7 @@ static bool saveFailed = false;
 
 static void apply() { light_set(settings.brightness, settings.warmth); }
 
-static bool save() {
+bool light_screen_save() {
     if (settings.brightness == saved.brightness && settings.warmth == saved.warmth) return true;
     if (!storage_write_atomic(kPath, light_serialize(settings))) {
         Serial.printf("can't write %s\n", kPath);
@@ -62,7 +62,7 @@ void light_screen_open() {
 
 bool light_screen_button(Btn button) {
     if (button == Btn::MenuLong) {
-        if (saveFailed || save()) return false;
+        if (saveFailed || light_screen_save()) return false;
         saveFailed = true;
     } else if (button == Btn::Menu) {
         cursor = (cursor + 1) % kRows;

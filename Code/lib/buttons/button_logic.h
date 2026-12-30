@@ -13,6 +13,10 @@ public:
     static constexpr uint32_t kDebounceMs = 30;
     static constexpr uint32_t kLongMs = 1000;
 
+    // Starts over. A button that is already down does nothing until it's pressed again, so the press
+    // that woke the reader doesn't also turn a page.
+    void begin(bool next, bool prev, bool menu);
+
     // Call often, with true for each button that is down. Gives one press at a time; if two
     // buttons change together, the second comes from the next call.
     Btn update(bool next, bool prev, bool menu, uint32_t now);
@@ -28,4 +32,5 @@ private:
     static bool settle(Key& k, uint32_t now);
 
     Key next_, prev_, menu_;
+    bool skipMenu_ = false;  // menu_ was down in begin() and hasn't been let go
 };
