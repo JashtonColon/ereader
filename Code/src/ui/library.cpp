@@ -35,7 +35,8 @@ void library_draw() {
     screen_list(
         "Library", books.size(), cursor,
         [](size_t i) { return books[i].substr(0, books[i].size() - 5); },
-        "book " + std::to_string(cursor + 1) + "/" + std::to_string(books.size()));
+        "book " + std::to_string(cursor + 1) + "/" + std::to_string(books.size()) +
+            " \xC2\xB7 hold MENU for the light");
 }
 
 bool library_button(Btn button) {
