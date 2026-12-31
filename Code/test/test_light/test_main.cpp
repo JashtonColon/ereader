@@ -2,7 +2,7 @@
 #include <string>
 #include "light.h"
 
-static constexpr uint32_t kFull = 2047;
+static constexpr uint32_t kFull = 1024;
 
 void setUp() {}
 void tearDown() {}
