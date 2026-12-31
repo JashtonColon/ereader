@@ -4,7 +4,8 @@
 #include "../hw/buttons.h"
 
 // The reading screen for a .manga file in /books, with its own menu. In panel view, NEXT shows the
-// whole page and then each of its panels. Without it, NEXT goes to the next page.
+// whole page and then each of its panels. Without it, NEXT goes to the next page. The menu can also
+// switch to landscape, for holding the reader sideways with its top on the left.
 
 enum class MangaResult : uint8_t {
     Stay,     // still reading, and the screen is up to date

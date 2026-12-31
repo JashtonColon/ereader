@@ -8,7 +8,8 @@
 #include "font.h"
 #include "layout.h"
 
-// What every screen draws with. To show something: canvas.clear(), draw, screen_show().
+// What every screen draws with. To show something: canvas.clear(), draw, screen_show(). It stays in
+// portrait, except while the manga menu draws.
 extern Canvas canvas;
 
 constexpr uint8_t kFontSizes = 3;  // 0, 1, 2 are the 20, 24 and 28 pixel fonts
@@ -33,7 +34,7 @@ void screen_show();
 
 // Shows a picture in four shades, with the footer on it. `picture` is the two buffers of
 // Ssd1677::showGray(), one after the other. It takes longer than screen_show().
-void screen_show_gray(uint8_t* picture, const std::string& footer);
+void screen_show_gray(uint8_t* picture, bool landscape, const std::string& footer);
 
 // Fills the screen with a title and a message, in smallFont.
 void screen_message(const std::string& title, const std::string& text);

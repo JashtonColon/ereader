@@ -13,14 +13,13 @@
 #include "battery.h"
 
 static constexpr int kShowsPerFullRefresh = 10;
-static constexpr int kFooterBaseline = Canvas::H - 14;
+static constexpr int kFooterHeight = 14;  // from its baseline to the bottom
 
 // Lists.
 static constexpr int kMarginX = 24;
 static constexpr int kTextX = 40;  // leaves room for the cursor
 static constexpr int kListTop = 88;
 static constexpr int kRowHeight = 48;
-static constexpr size_t kRows = (Canvas::H - 40 - kListTop) / kRowHeight;
 
 static uint8_t frame[Canvas::kBufferSize];
 static Ssd1677 display;
@@ -106,16 +105,16 @@ static void drawFooter(Canvas& c, const std::string& message) {
     std::string text = message;
     const int mv = battery_mv();
     if (mv > 0) text += " \xC2\xB7 " + std::to_string(battery_pct(mv)) + "%";
-    const int x = (Canvas::W - smallFont.textWidth(text.data(), text.size())) / 2;
-    c.drawText(x, kFooterBaseline, text.data(), text.size(), smallFont);
+    const int x = (c.width() - smallFont.textWidth(text.data(), text.size())) / 2;
+    c.drawText(x, c.height() - kFooterHeight, text.data(), text.size(), smallFont);
 }
 
 void screen_footer(const std::string& text) { drawFooter(canvas, text); }
 
-void screen_show_gray(uint8_t* picture, const std::string& footer) {
+void screen_show_gray(uint8_t* picture, bool landscape, const std::string& footer) {
     uint8_t* const second = picture + Canvas::kBufferSize;
     for (uint8_t* buf : {picture, second}) {
-        Canvas c(buf);
+        Canvas c(buf, landscape);
         drawFooter(c, footer);
     }
     const uint32_t start = millis();
@@ -128,16 +127,17 @@ void screen_list(const std::string& title, size_t count, size_t cursor,
     const Font& regular = *readingFonts.f[size_t(Style::Regular)];
     const Font& bold = *readingFonts.f[size_t(Style::Bold)];
     canvas.clear();
-    const std::string heading = fit_text(title, bold, Canvas::W - 2 * kMarginX);
+    const std::string heading = fit_text(title, bold, canvas.width() - 2 * kMarginX);
     canvas.drawText(kMarginX, 48, heading.data(), heading.size(), bold);
-    canvas.fillRect(kMarginX, 64, Canvas::W - 2 * kMarginX, 2, true);
+    canvas.fillRect(kMarginX, 64, canvas.width() - 2 * kMarginX, 2, true);
 
-    const size_t first = cursor / kRows * kRows;
-    for (size_t i = first; i < std::min(first + kRows, count); i++) {
+    const size_t rows = size_t(canvas.height() - 40 - kListTop) / kRowHeight;
+    const size_t first = cursor / rows * rows;
+    for (size_t i = first; i < std::min(first + rows, count); i++) {
         const int top = kListTop + int(i - first) * kRowHeight;
         const Font& font = i == cursor ? bold : regular;
         if (i == cursor) canvas.fillRect(kMarginX, top, 6, kRowHeight - 12, true);
-        const std::string text = fit_text(row(i), font, Canvas::W - kMarginX - kTextX);
+        const std::string text = fit_text(row(i), font, canvas.width() - kMarginX - kTextX);
         canvas.drawText(kTextX, top + 27, text.data(), text.size(), font);
     }
     screen_footer(footer);

@@ -10,14 +10,17 @@ The input is a .cbz, or a folder of them. Each becomes a .manga file, which goes
 them. Use --check to save pictures with the panels numbered in reading order.
 
 A .manga file is a zip with:
-    index.txt   "manga2", then for each page a line with its number of views
-    0/0         page 0, view 0: the whole page
-    0/1, 0/2    its panels, in reading order
+    index.txt       "manga3", then for each page a line with its number of p, l and s views
+    0/p0            page 0 in portrait: the whole page
+    0/p1, 0/p2      its panels, in reading order
+    0/l0, 0/l1      its panels in landscape
+    0/s0, 0/s1      the page in landscape, in strips from top to bottom
 A view is a full screen in black, white and two grays, 96000 bytes: the two buffers described in
 src/hw/ssd1677.h, one after the other. The bottom of it is left white for the footer.
 """
 import argparse
 import io
+import math
 import re
 import sys
 import zipfile
@@ -27,8 +30,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-W, H = 480, 800
-VIEW_H = 764  # the footer goes below this
+FOOTER = 36
+PORTRAIT = (480, 800 - FOOTER)
+LANDSCAPE = (800, 480 - FOOTER)
 READABLE = 0.6  # the smallest size, compared to the page picture, at which text is easy to read
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -133,7 +137,7 @@ def find_panels(page):
 
 # ---- Drawing the views ----
 
-def pieces(box):
+def pieces(box, view):
     """A panel as one view, or as a few overlapping ones if its text would be too small in one."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
@@ -141,12 +145,12 @@ def pieces(box):
     def scale(columns, rows):
         # Halves are 56% of the panel, thirds 40%, so that they overlap.
         part = {1: 1, 2: 0.56, 3: 0.4}
-        return min(W / (w * part[columns]), VIEW_H / (h * part[rows])), part[columns] * w, part[rows] * h
+        return min(view[0] / (w * part[columns]), view[1] / (h * part[rows])), part[columns] * w, part[rows] * h
 
     whole = scale(1, 1)[0]
     if whole >= READABLE:
         return [box]
-    for columns, rows in ((2, 1), (1, 2), (2, 2), (3, 2), (2, 3)):
+    for columns, rows in ((2, 1), (1, 2), (2, 2), (1, 3), (3, 2), (2, 3)):
         size, pw, ph = scale(columns, rows)
         if size >= READABLE and size > whole * 1.25:
             break
@@ -155,6 +159,14 @@ def pieces(box):
     lefts = [x0 + (w - pw) * i / max(1, columns - 1) for i in range(columns)][::-1]
     tops = [y0 + (h - ph) * i / max(1, rows - 1) for i in range(rows)]
     return [(int(x), int(y), int(x + pw), int(y + ph)) for y in tops for x in lefts]
+
+
+def strips(page):
+    """The page at the full width of the landscape screen, in overlapping strips."""
+    h = page.width * LANDSCAPE[1] / LANDSCAPE[0]
+    count = max(1, math.ceil((page.height - h) / (h * 0.92)) + 1) if page.height > h else 1
+    step = (page.height - h) / max(1, count - 1)
+    return [(0, int(i * step), page.width, min(page.height, int(i * step + h))) for i in range(count)]
 
 
 # The four shades as a palette, for Pillow's dithering.
@@ -167,19 +179,19 @@ def to_shades(picture):
     return np.asarray(picture.convert("RGB").quantize(palette=SHADES, dither=Image.Dither.FLOYDSTEINBERG))
 
 
-def draw(page, box, margin=0):
+def draw(page, box, view, margin=0):
     x0, y0, x1, y1 = box
     crop = page.crop((max(0, x0 - margin), max(0, y0 - margin),
                       min(page.width, x1 + margin), min(page.height, y1 + margin)))
-    if crop.width > crop.height * 1.2 and margin == 0:
+    if view == PORTRAIT and margin == 0 and crop.width > crop.height * 1.2:
         crop = crop.rotate(-90, expand=True)  # a double page: turn the reader sideways
-    scale = min(W / crop.width, VIEW_H / crop.height)
+    scale = min(view[0] / crop.width, view[1] / crop.height)
     crop = crop.resize((max(1, round(crop.width * scale)), max(1, round(crop.height * scale))), Image.LANCZOS)
-    screen = Image.new("L", (W, H), 255)
-    screen.paste(crop, ((W - crop.width) // 2, (VIEW_H - crop.height) // 2))
+    screen = Image.new("L", (view[0], view[1] + FOOTER), 255)
+    screen.paste(crop, ((view[0] - crop.width) // 2, (view[1] - crop.height) // 2))
     shades = to_shades(screen)
-    # Portrait (x, y) is panel (y, 479 - x).
-    shades = np.rot90(shades)
+    if view == PORTRAIT:
+        shades = np.rot90(shades)  # portrait (x, y) is panel (y, 479 - x)
     first = (shades == 1) | (shades == 3)
     second = shades >= 2
     return np.packbits(first).tobytes() + np.packbits(second).tobytes()
@@ -197,13 +209,18 @@ def natural(name):
 
 
 def convert_page(job):
-    """All views of one page, ready for the zip, and the --check picture."""
+    """The p, l and s views of one page, and its --check picture."""
     data, check = job
     page = read_page(data)
     boxes = find_panels(page)
     margin = page.height // 120
-    views = [draw(page, (0, 0, page.width, page.height))]
-    views += [draw(page, p, margin) for b in boxes for p in pieces(b)]
+    views = {
+        "p": [draw(page, (0, 0, page.width, page.height), PORTRAIT)]
+             + [draw(page, p, PORTRAIT, margin) for b in boxes for p in pieces(b, PORTRAIT)],
+        "l": [draw(page, p, LANDSCAPE, margin) for b in boxes for p in pieces(b, LANDSCAPE)],
+        "s": [draw(page, p, LANDSCAPE) for p in strips(page)],
+    }
+    views["l"] = views["l"] or views["s"]  # an empty page
     if check:
         picture = page.convert("RGB")
         pen = ImageDraw.Draw(picture)
@@ -223,13 +240,14 @@ def convert(pool, cbz, out, first, last, check):
         jobs = [(src.read(n), check and check / f"{out.stem}-{first + i:03}.png")
                 for i, n in enumerate(names)]
     counts = []
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as dst:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as dst:
         for number, views in enumerate(pool.map(convert_page, jobs)):
-            for i, view in enumerate(views):
-                dst.writestr(f"{number}/{i}", view)
-            counts.append(len(views))
-        dst.writestr("index.txt", "manga2\n" + "".join(f"{n}\n" for n in counts))
-    print(f"{out.name}: {len(counts)} pages, {sum(counts)} views, {out.stat().st_size / 1e6:.1f} MB", flush=True)
+            for kind, pictures in views.items():
+                for i, picture in enumerate(pictures):
+                    dst.writestr(f"{number}/{kind}{i}", picture)
+            counts.append([len(v) for v in views.values()])
+        dst.writestr("index.txt", "manga3\n" + "".join("{} {} {}\n".format(*c) for c in counts))
+    print(f"{out.name}: {len(counts)} pages, {sum(map(sum, counts))} views, {out.stat().st_size / 1e6:.1f} MB", flush=True)
 
 
 def main():

@@ -7,38 +7,36 @@ namespace {
 
 constexpr size_t kStride = Canvas::H / 8;  // bytes in one panel row
 
-bool on_screen(int x, int y) { return x >= 0 && x < Canvas::W && y >= 0 && y < Canvas::H; }
+}  // namespace
 
 // Portrait (x, y) is panel (y, 479 - x). If the picture is upside down on the real panel, use
-// panel (799 - y, x) instead, here and in bit_mask().
-size_t byte_index(int x, int y) { return size_t(Canvas::W - 1 - x) * kStride + size_t(y) / 8; }
-uint8_t bit_mask(int y) { return uint8_t(0x80 >> (y % 8)); }
-
-}  // namespace
+// panel (799 - y, x) instead, here and in bitMask(). Landscape is the panel's own layout.
+size_t Canvas::byteIndex(int x, int y) const {
+    return landscape_ ? size_t(y) * kStride + size_t(x) / 8 : size_t(W - 1 - x) * kStride + size_t(y) / 8;
+}
+uint8_t Canvas::bitMask(int x, int y) const { return uint8_t(0x80 >> ((landscape_ ? x : y) % 8)); }
 
 void Canvas::clear() { memset(buf_, 0xFF, kBufferSize); }
 
-void Canvas::setPanelBuffer(const uint8_t* picture) { memcpy(buf_, picture, kBufferSize); }
-
 void Canvas::setPixel(int x, int y, bool ink) {
-    if (!on_screen(x, y)) return;
-    uint8_t& b = buf_[byte_index(x, y)];
+    if (!onScreen(x, y)) return;
+    uint8_t& b = buf_[byteIndex(x, y)];
     if (ink) {
-        b &= uint8_t(~bit_mask(y));
+        b &= uint8_t(~bitMask(x, y));
     } else {
-        b |= bit_mask(y);
+        b |= bitMask(x, y);
     }
 }
 
 bool Canvas::getPixel(int x, int y) const {
-    return on_screen(x, y) && !(buf_[byte_index(x, y)] & bit_mask(y));
+    return onScreen(x, y) && !(buf_[byteIndex(x, y)] & bitMask(x, y));
 }
 
 void Canvas::fillRect(int x, int y, int w, int h, bool ink) {
     if (w <= 0 || h <= 0) return;
     // 64-bit, so that a huge rectangle can't overflow.
-    const int right = int(std::min<int64_t>(W, int64_t(x) + w));
-    const int bottom = int(std::min<int64_t>(H, int64_t(y) + h));
+    const int right = int(std::min<int64_t>(width(), int64_t(x) + w));
+    const int bottom = int(std::min<int64_t>(height(), int64_t(y) + h));
     for (int py = std::max(y, 0); py < bottom; py++) {
         for (int px = std::max(x, 0); px < right; px++) setPixel(px, py, ink);
     }

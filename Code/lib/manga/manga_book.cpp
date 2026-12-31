@@ -3,27 +3,31 @@
 #include <algorithm>
 #include <new>
 
-static constexpr char kHeader[] = "manga2\n";
+static constexpr char kHeader[] = "manga3\n";
 static constexpr size_t kHeaderSize = sizeof kHeader - 1;
 static constexpr unsigned kMaxViews = 1000;
 
-// The numbers after the header, one per line.
-static bool parseIndex(const std::vector<uint8_t>& data, std::vector<uint16_t>& views) {
+// After the header, three numbers per line.
+bool MangaBook::parseIndex(const std::vector<uint8_t>& data, std::vector<Views>& views) {
     if (data.size() < kHeaderSize || !std::equal(kHeader, kHeader + kHeaderSize, data.begin())) return false;
-    unsigned n = 0;
+    unsigned n[3] = {0, 0, 0};
+    size_t at = 0;
     for (size_t i = kHeaderSize; i < data.size(); i++) {
         const uint8_t c = data[i];
         if (c >= '0' && c <= '9') {
-            n = n * 10 + (c - '0');
-            if (n > kMaxViews) return false;
-        } else if (c == '\n' && n > 0) {
-            views.push_back(uint16_t(n));
-            n = 0;
+            n[at] = n[at] * 10 + (c - '0');
+            if (n[at] > kMaxViews) return false;
+        } else if (n[at] > 0 && c == ' ' && at < 2) {
+            at++;
+        } else if (n[at] > 0 && c == '\n' && at == 2) {
+            views.push_back({uint16_t(n[0]), uint16_t(n[1]), uint16_t(n[2])});
+            n[0] = n[1] = n[2] = 0;
+            at = 0;
         } else {
             return false;
         }
     }
-    return n == 0 && !views.empty();
+    return at == 0 && n[0] == 0 && !views.empty();
 }
 
 bool MangaBook::open(ByteSource& src, std::string& err) {
@@ -46,8 +50,21 @@ void MangaBook::close() {
     page_ = view_ = 0;
 }
 
-bool MangaBook::next(bool panels) {
-    if (panels && view_ + 1 < viewCount()) {
+void MangaBook::setMode(bool landscape, bool panels) {
+    if (landscape == landscape_ && panels == panels_) return;
+    landscape_ = landscape;
+    panels_ = panels;
+    view_ = 0;
+}
+
+size_t MangaBook::viewCount() const {
+    const Views& v = views_[page_];
+    if (landscape_) return panels_ ? v.landscape : v.strips;
+    return panels_ ? v.portrait : 1;
+}
+
+bool MangaBook::next() {
+    if (view_ + 1 < viewCount()) {
         view_++;
         return true;
     }
@@ -57,14 +74,14 @@ bool MangaBook::next(bool panels) {
     return true;
 }
 
-bool MangaBook::prev(bool panels) {
-    if (panels && view_ > 0) {
+bool MangaBook::prev() {
+    if (view_ > 0) {
         view_--;
         return true;
     }
     if (page_ == 0) return false;
     page_--;
-    view_ = panels ? viewCount() - 1 : 0;
+    view_ = viewCount() - 1;
     return true;
 }
 
@@ -74,7 +91,8 @@ void MangaBook::goTo(size_t page, size_t view) {
 }
 
 bool MangaBook::picture(std::vector<uint8_t>& out, std::string& err) {
-    const ZipEntry* e = zip_.find(std::to_string(page_) + "/" + std::to_string(view_));
+    const char* const kind = !landscape_ ? "p" : panels_ ? "l" : "s";
+    const ZipEntry* e = zip_.find(std::to_string(page_) + "/" + kind + std::to_string(view_));
     if (!e || e->size != kPictureSize) {
         err = "Page " + std::to_string(page_ + 1) + " is damaged. Copy the file again.";
         return false;

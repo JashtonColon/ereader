@@ -162,6 +162,25 @@ void test_draw_page() {
     TEST_ASSERT_TRUE(ink_count() > 0);
 }
 
+void test_landscape() {
+    guard_fill();
+    Canvas wide(buf, true);
+    TEST_ASSERT_EQUAL(800, wide.width());
+    TEST_ASSERT_EQUAL(480, wide.height());
+    wide.setPixel(0, 0, true);
+    wide.setPixel(799, 479, true);
+    TEST_ASSERT_EQUAL_HEX8(0x7F, buf[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xFE, buf[Canvas::kBufferSize - 1]);
+    // The portrait top is on the left.
+    TEST_ASSERT_TRUE(c.getPixel(479, 0));
+    TEST_ASSERT_TRUE(c.getPixel(0, 799));
+    wide.fillRect(-5, -5, 2000, 2000, true);
+    wide.setPixel(800, 0, true);
+    wide.setPixel(0, 480, true);
+    TEST_ASSERT_TRUE(guards_intact());
+    TEST_ASSERT_EQUAL(480 * 800, ink_count_in(0, 0, 480, 800));
+}
+
 int main() {
     std::ifstream in(kFixture, std::ios::binary);
     fnt.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -183,5 +202,6 @@ int main() {
     RUN_TEST(test_accent_goes_on_the_letter_before);
     RUN_TEST(test_unloaded_font_draws_nothing);
     RUN_TEST(test_draw_page);
+    RUN_TEST(test_landscape);
     return UNITY_END();
 }
