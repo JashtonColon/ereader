@@ -30,6 +30,7 @@ uint8_t screen_font_size();
 
 // Puts the canvas on the display. Every 10th time is a full refresh, which clears the ghosting.
 void screen_show();
+void screen_show_full();  // always a full refresh
 
 // Fills the screen with a title and a message, in smallFont.
 void screen_message(const std::string& title, const std::string& text);

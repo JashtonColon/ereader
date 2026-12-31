@@ -78,6 +78,7 @@ static void show(bool forceFull) {
 }
 
 void screen_show() { show(false); }
+void screen_show_full() { show(true); }
 
 static void drawMessage(const std::string& title, const std::string& text) {
     Serial.printf("%s: %s\n", title.c_str(), text.c_str());

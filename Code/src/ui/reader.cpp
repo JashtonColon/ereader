@@ -6,7 +6,7 @@
 
 #include "../hw/storage.h"
 #include "book_reader.h"
-#include "progress.h"
+#include "place.h"
 #include "screen.h"
 
 static std::unique_ptr<SdSource> source;
@@ -14,22 +14,9 @@ static BookReader reader;
 static std::string progressPath;
 static bool placeSaved = true;  // false if the last save failed
 
-static bool loadProgress(Progress& out) {
-    // A power cut in the middle of a save can leave the good copy in any of these.
-    for (const char* suffix : {"", ".bak", ".tmp"}) {
-        std::vector<uint8_t> data;
-        if (storage_read((progressPath + suffix).c_str(), data) &&
-            progress_parse(std::string(data.begin(), data.end()), out)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 static void saveProgress() {
     const Progress p{uint16_t(reader.chapterIndex()), reader.pos(), screen_font_size()};
-    placeSaved = storage_write_atomic(progressPath.c_str(), progress_serialize(p));
-    if (!placeSaved) Serial.printf("can't write %s\n", progressPath.c_str());
+    placeSaved = place_save(progressPath, p);
 }
 
 void reader_draw() {
@@ -50,7 +37,7 @@ bool reader_open(const std::string& file, std::string& err) {
     progressPath = path + ".pos";
     source.reset(new SdSource(storage_open(path.c_str())));
     Progress saved;
-    const bool hasSaved = loadProgress(saved);
+    const bool hasSaved = place_load(progressPath, saved);
     // A book can still be read if its font size can't be loaded.
     std::string warning;
     const uint8_t size = hasSaved && saved.fontSize < kFontSizes ? saved.fontSize : kDefaultFontSize;

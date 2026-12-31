@@ -13,6 +13,7 @@
 #include "hw/storage.h"
 #include "ui/library.h"
 #include "ui/light_screen.h"
+#include "ui/manga.h"
 #include "ui/menu.h"
 #include "ui/reader.h"
 #include "ui/screen.h"
@@ -22,6 +23,7 @@ enum class State : uint8_t {
     Library,
     Reading,
     Menu,
+    Manga,  // reading, or its menu
     Light,  // over the library or a page
     Error,  // a message about one book; any button goes back to the library
 };
@@ -58,7 +60,13 @@ static void openLight() {
 // Opens the book under the library's cursor.
 static void openBook() {
     std::string err;
-    if (reader_open(library_selected(), err)) {
+    if (manga_is(library_selected())) {
+        if (manga_open(library_selected(), err)) {
+            state = State::Manga;
+        } else {
+            showBookError(err);
+        }
+    } else if (reader_open(library_selected(), err)) {
         state = State::Reading;
     } else {
         showBookError(err);
@@ -82,12 +90,17 @@ static bool batteryIsLow() {
         light_screen_save();
         state = beforeLight;
     }
-    if (state == State::Reading || state == State::Menu) {
-        reader_retry_save();
+    if (state == State::Reading || state == State::Menu || state == State::Manga) {
         const std::string& file = library_selected();
         if (file.size() < sizeof sleepingBook) strcpy(sleepingBook, file.c_str());
-        title = reader_book().book().title;
-        if (title.empty()) title = file.substr(0, file.size() - 5);  // without .epub
+        if (state == State::Manga) {
+            manga_retry_save();
+            title.clear();
+        } else {
+            reader_retry_save();
+            title = reader_book().book().title;
+        }
+        if (title.empty()) title = library_title(file);
     }
     if (lowBattery) {
         screen_sleep("Charge me", "The battery is almost empty. Charge it, then press any button.");
@@ -188,11 +201,28 @@ void app_tick() {
                     break;
             }
             break;
+        case State::Manga:
+            switch (manga_button(button, err)) {
+                case MangaResult::Stay:
+                    break;
+                case MangaResult::Light:
+                    openLight();
+                    break;
+                case MangaResult::Library:
+                    showLibrary();
+                    break;
+                case MangaResult::Failed:
+                    showBookError(err);
+                    break;
+            }
+            break;
         case State::Light:
             if (light_screen_button(button)) break;
             state = beforeLight;
             if (state == State::Reading) {
                 reader_draw();
+            } else if (state == State::Manga) {
+                if (!manga_draw(err)) showBookError(err);
             } else {
                 library_draw();
             }

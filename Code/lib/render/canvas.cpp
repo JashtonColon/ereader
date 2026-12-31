@@ -18,6 +18,8 @@ uint8_t bit_mask(int y) { return uint8_t(0x80 >> (y % 8)); }
 
 void Canvas::clear() { memset(buf_, 0xFF, kBufferSize); }
 
+void Canvas::setPanelBuffer(const uint8_t* picture) { memcpy(buf_, picture, kBufferSize); }
+
 void Canvas::setPixel(int x, int y, bool ink) {
     if (!on_screen(x, y)) return;
     uint8_t& b = buf_[byte_index(x, y)];

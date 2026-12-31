@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../hw/storage.h"
+#include "manga.h"
 #include "screen.h"
 
 static std::vector<std::string> books;
@@ -13,7 +14,9 @@ static size_t cursor = 0;
 
 static bool isBook(const std::string& name) {
     // Macs add hidden "._Name.epub" files, which aren't books.
-    return name.size() > 5 && name[0] != '.' && strcasecmp(name.c_str() + name.size() - 5, ".epub") == 0;
+    if (name.empty() || name[0] == '.') return false;
+    return manga_is(name) ||
+           (name.size() > 5 && strcasecmp(name.c_str() + name.size() - 5, ".epub") == 0);
 }
 
 void library_begin() {
@@ -29,12 +32,12 @@ void library_begin() {
 
 void library_draw() {
     if (books.empty()) {
-        screen_message("No books yet", "Copy .epub files to /books on the SD card, then press RST.");
+        screen_message("No books yet", "Copy .epub or .manga files to /books on the SD card, then press RST.");
         return;
     }
     screen_list(
         "Library", books.size(), cursor,
-        [](size_t i) { return books[i].substr(0, books[i].size() - 5); },
+        [](size_t i) { return library_title(books[i]); },
         "book " + std::to_string(cursor + 1) + "/" + std::to_string(books.size()) +
             " \xC2\xB7 hold MENU for the light");
 }
@@ -56,3 +59,5 @@ bool library_select(const std::string& file) {
 }
 
 const std::string& library_selected() { return books[cursor]; }
+
+std::string library_title(const std::string& file) { return file.substr(0, file.rfind('.')); }

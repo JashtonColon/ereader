@@ -27,6 +27,7 @@ public:
     void drawPage(const Page& p, const FontSet& fs);
 
     const uint8_t* panelBuffer() const { return buf_; }
+    void setPanelBuffer(const uint8_t* picture);  // copies a full screen that is already in that layout
 
 private:
     uint8_t* buf_;

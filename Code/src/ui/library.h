@@ -3,7 +3,7 @@
 
 #include "../hw/buttons.h"
 
-// The list of books in /books on the SD card.
+// The list of books and manga in /books on the SD card.
 
 // Reads the list from the card. Call once, before the others.
 void library_begin();
@@ -17,3 +17,6 @@ bool library_select(const std::string& file);
 
 // The file name of the book under the cursor, such as "Moby Dick.epub".
 const std::string& library_selected();
+
+// A file's name without its ending.
+std::string library_title(const std::string& file);
