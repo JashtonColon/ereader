@@ -5,3 +5,7 @@
 .vscode/ipch
 
 __pycache__
+
+# Your own books stay on your PC.
+data/books/*
+!data/books/The Spark, The Flame, and The Blaze.epub

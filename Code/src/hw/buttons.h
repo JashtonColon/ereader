@@ -7,4 +7,9 @@ void buttons_begin();
 
 // Call often. Gives each press once, or Btn::None. A press that starts and ends while the screen
 // is refreshing is missed.
+//
+// The serial monitor works too: N = NEXT, P = PREV, M = MENU, L = MENU held down.
 Btn buttons_poll();
+
+// True once a key came from the serial monitor.
+bool buttons_from_pc();

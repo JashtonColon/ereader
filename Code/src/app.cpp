@@ -124,6 +124,7 @@ void app_begin() {
     // the rest of the program needs, before they go to the 8 MB PSRAM.
     heap_caps_malloc_extmem_enable(16);
     library_begin();
+    Serial.println("keys: N = next, P = previous, M = menu, L = light");
 
     const std::string book = sleepingBook;
     sleepingBook[0] = '\0';
@@ -141,7 +142,8 @@ void app_tick() {
             batteryCheckedAt = millis();
             if (batteryIsLow()) goToSleep(true);
         }
-        if (millis() - lastButtonAt >= kIdleSleepMs) goToSleep(false);
+        // The PC's keys can't wake it, and there may be no buttons yet.
+        if (!buttons_from_pc() && millis() - lastButtonAt >= kIdleSleepMs) goToSleep(false);
         return;
     }
     lastButtonAt = millis();
