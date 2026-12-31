@@ -42,6 +42,18 @@ void test_missing_glyph_falls_back() {
     TEST_ASSERT_EQUAL_PTR(font.glyph('?'), font.glyph(0x1F600));  // emoji
 }
 
+void test_accented_letters_and_symbols() {
+    for (uint32_t cp : {0x101, 0x1CE, 0x1D0, 0x1D4, 0x151, 0x15E, 0x41B, 0x3BB, 0x1EBF, 0x2022, 0x20AC}) {
+        TEST_ASSERT_TRUE(font.glyph(cp) != font.glyph('?'));
+        TEST_ASSERT_TRUE(font.glyph(cp)->w > 0);
+    }
+}
+
+void test_invisible_characters_take_no_space() {
+    TEST_ASSERT_EQUAL(font.textWidth("ab", 2), font.textWidth("a\xE2\x80\x8B" "b", 5));  // U+200B
+    TEST_ASSERT_EQUAL(16, font.textWidth("\xE2\x80\x83", 3));  // but an em space does
+}
+
 void test_text_width_counts_missing() {
     TEST_ASSERT_TRUE(font.textWidth("?", 1) > 0);
     TEST_ASSERT_EQUAL(font.textWidth("?", 1), font.textWidth("\xE4\xB8\xAD", 3));  // CJK
@@ -68,6 +80,8 @@ int main() {
     RUN_TEST(test_load_rejects_truncated);
     RUN_TEST(test_ascii_glyph_has_advance);
     RUN_TEST(test_missing_glyph_falls_back);
+    RUN_TEST(test_accented_letters_and_symbols);
+    RUN_TEST(test_invisible_characters_take_no_space);
     RUN_TEST(test_text_width_counts_missing);
     RUN_TEST(test_utf8_bad_byte_advances);
     return UNITY_END();

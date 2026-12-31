@@ -14,6 +14,6 @@ constexpr int8_t kSdCs = 14;
 constexpr int8_t kBtnNext = 4, kBtnPrev = 5, kBtnMenu = 6;
 
 constexpr int8_t kLightWarm = 15, kLightCool = 16;
-constexpr int8_t kBattery = 1;  // half the battery voltage
+constexpr int8_t kBattery = 1;  // half the battery voltage, from two 100k resistors
 
 }  // namespace pins

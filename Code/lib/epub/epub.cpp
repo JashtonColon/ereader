@@ -211,7 +211,10 @@ void add_toc_entry(const ZipReader& zip, const std::string& tocPath, const std::
                    const std::string& title, Book& book) {
     if (href.empty() || title.empty()) return;
     const auto it = std::find(book.spine.begin(), book.spine.end(), resolve(zip, tocPath, href));
-    if (it != book.spine.end()) book.toc.push_back({title, size_t(it - book.spine.begin())});
+    if (it == book.spine.end()) return;
+    const size_t hash = href.find('#');
+    const std::string anchor = hash == std::string::npos ? "" : percent_decode(href.substr(hash + 1));
+    book.toc.push_back({title, size_t(it - book.spine.begin()), anchor});
 }
 
 // EPUB 2: <navPoint><navLabel><text>Title</text></navLabel><content src="..."/></navPoint>
@@ -309,7 +312,7 @@ bool epub_open(ZipReader& zip, Book& out, std::string& err) {
     }
     if (book.toc.empty()) {
         for (size_t i = 0; i < book.spine.size(); i++) {
-            book.toc.push_back({"Chapter " + std::to_string(i + 1), i});
+            book.toc.push_back({"Chapter " + std::to_string(i + 1), i, ""});
         }
     }
 

@@ -1,4 +1,4 @@
-"""Makes the small EPUBs that test/test_epub uses.
+"""Makes the small EPUBs that test/test_epub and test/test_reader use.
 
 Usage (from the Code folder): python tools/make_test_epubs.py
 """
@@ -128,6 +128,36 @@ def main():
         ("META-INF/container.xml", container("OEBPS/content.opf")),
         ("OEBPS/content.opf", opf("Missing Chapter", ["ch1.xhtml", "ch2.xhtml"])),
         ("OEBPS/ch1.xhtml", ch1),
+    ])
+
+    cover = '<html><body><img src="cover.jpg"/></body></html>'
+    write_epub("blanks", [
+        ("META-INF/container.xml", container("content.opf")),
+        ("content.opf", opf("Blank Chapters", [f"ch{n}.xhtml" for n in range(1, 6)])),
+        ("ch1.xhtml", cover),
+        ("ch2.xhtml", chapter("One", "Text.")),
+        ("ch3.xhtml", cover),
+        ("ch4.xhtml", chapter("Two", "Text.")),
+        ("ch5.xhtml", cover),
+    ])
+
+    # Three chapters in one file. The second one's id is on an empty link in front of the heading.
+    filler = "".join(f"<p>Line {n}.</p>" for n in range(1, 41))
+    packed = (f'<html><body><h1>Part One</h1><div id="c1"><h2>First</h2>{filler}</div>'
+              f'<a id="c2"></a><h2>Second</h2>{filler}'
+              f'<h2 id="c 3">Third</h2>{filler}</body></html>')
+    points = [("Part One", "all.xhtml"), ("First", "all.xhtml#c1"), ("Second", "all.xhtml#c2"),
+              ("Third", "all.xhtml#c%203"), ("Lost", "end.xhtml#gone")]
+    write_epub("packed", [
+        ("META-INF/container.xml", container("content.opf")),
+        ("content.opf", opf(
+            "Packed Chapters", ["all.xhtml", "end.xhtml"],
+            '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>\n')),
+        ("nav.xhtml", '<html><body><nav epub:type="toc">'
+                      + "".join(f'<a href="{href}">{title}</a>' for title, href in points)
+                      + "</nav></body></html>"),
+        ("all.xhtml", packed),
+        ("end.xhtml", chapter("The End", "Text.")),
     ])
 
     line = "This chapter is much too long. "

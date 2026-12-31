@@ -157,6 +157,46 @@ void test_heading_at_page_top_has_no_gap() {
     TEST_ASSERT_EQUAL(P.marginTop + font.ascent(), items[0].baseline);
 }
 
+// `lines` short paragraphs, then `rest`.
+static std::vector<Page> after_lines(int lines, std::vector<Block> rest) {
+    std::vector<Block> in(size_t(lines), para("x"));
+    in.insert(in.end(), rest.begin(), rest.end());
+    return paginate(in, fs, P);
+}
+
+static std::string first_text(const Page& p) { return p.items.empty() ? "" : p.items[0].text; }
+
+void test_heading_stays_with_its_text() {
+    const int perPage = int(paginate(std::vector<Block>(500, para("x")), fs, P)[0].items.size());
+    // The heading, its text and the blank lines around the heading take 4 lines.
+    auto pg = after_lines(perPage - 4, {heading("Title"), para("text")});
+    TEST_ASSERT_EQUAL(1, pg.size());
+    for (int lines = perPage - 3; lines <= perPage; lines++) {
+        pg = after_lines(lines, {heading("Title"), para("text")});
+        TEST_ASSERT_EQUAL(2, pg.size());
+        TEST_ASSERT_EQUAL_STRING("Title", first_text(pg[1]).c_str());
+        TEST_ASSERT_EQUAL(P.marginTop + font.ascent(), pg[1].items[0].baseline);
+        TEST_ASSERT_EQUAL(lines, pg[1].start.block);
+        TEST_ASSERT_EQUAL(0, pg[1].start.byte);
+    }
+
+    // Two headings in a row stay together too.
+    pg = after_lines(perPage - 4, {heading("Part"), heading("Title"), para("text")});
+    TEST_ASSERT_EQUAL_STRING("Part", first_text(pg[1]).c_str());
+
+    // With no text after it, only the heading has to fit.
+    TEST_ASSERT_EQUAL(1, after_lines(perPage - 2, {heading("Title")}).size());
+}
+
+void test_heading_longer_than_a_page() {
+    std::string words;
+    for (int i = 0; i < 3000; i++) words += "word ";
+    auto pg = after_lines(3, {heading(words), para("text")});
+    TEST_ASSERT_TRUE(pg.size() > 2);
+    TEST_ASSERT_TRUE(pg[0].items.size() > 4);  // it starts right away, since no page can hold it
+    TEST_ASSERT_TRUE(paginate(std::vector<Block>(200, heading("Title")), fs, P).size() > 2);
+}
+
 void test_line_break_starts_new_line() {
     auto items = all_items(paginate(blocks("one\ntwo"), fs, P));
     TEST_ASSERT_EQUAL(2, items.size());
@@ -211,6 +251,8 @@ int main() {
     RUN_TEST(test_only_first_line_is_indented);
     RUN_TEST(test_heading_is_bold_with_blank_lines);
     RUN_TEST(test_heading_at_page_top_has_no_gap);
+    RUN_TEST(test_heading_stays_with_its_text);
+    RUN_TEST(test_heading_longer_than_a_page);
     RUN_TEST(test_line_break_starts_new_line);
     RUN_TEST(test_style_change_keeps_word_together);
     RUN_TEST(test_tiny_screen_still_finishes);
