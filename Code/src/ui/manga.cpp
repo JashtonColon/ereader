@@ -66,19 +66,12 @@ bool manga_draw(std::string& err) {
         manga_close();
         return false;
     }
-    canvas.setPanelBuffer(picture.data());
     std::string footer = "page " + std::to_string(book.page() + 1) + "/" + std::to_string(book.pageCount());
     if (book.view() > 0) {
         footer += " \xC2\xB7 panel " + std::to_string(book.view()) + "/" + std::to_string(book.viewCount() - 1);
     }
     if (!placeSaved) footer += " \xC2\xB7 can't save your place";
-    screen_footer(footer);
-    // Gray areas leave more ghosting than text, so clear it on every new page.
-    if (book.view() == 0) {
-        screen_show_full();
-    } else {
-        screen_show();
-    }
+    screen_show_gray(picture.data(), footer);
     return true;
 }
 

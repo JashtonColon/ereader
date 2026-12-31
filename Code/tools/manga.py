@@ -10,11 +10,11 @@ The input is a .cbz, or a folder of them. Each becomes a .manga file, which goes
 them. Use --check to save pictures with the panels numbered in reading order.
 
 A .manga file is a zip with:
-    index.txt   "manga1", then for each page a line with its number of views
+    index.txt   "manga2", then for each page a line with its number of views
     0/0         page 0, view 0: the whole page
     0/1, 0/2    its panels, in reading order
-A view is a full screen in the display's own layout (see lib/render/canvas.h), 48000 bytes. The
-bottom of it is left white for the footer.
+A view is a full screen in black, white and two grays, 96000 bytes: the two buffers described in
+src/hw/ssd1677.h, one after the other. The bottom of it is left white for the footer.
 """
 import argparse
 import io
@@ -157,6 +157,16 @@ def pieces(box):
     return [(int(x), int(y), int(x + pw), int(y + ph)) for y in tops for x in lefts]
 
 
+# The four shades as a palette, for Pillow's dithering.
+SHADES = Image.new("P", (1, 1))
+SHADES.putpalette([v for shade in (0, 85, 170, 255) for v in (shade,) * 3])
+
+
+def to_shades(picture):
+    """0 is black, 1 dark gray, 2 light gray and 3 white."""
+    return np.asarray(picture.convert("RGB").quantize(palette=SHADES, dither=Image.Dither.FLOYDSTEINBERG))
+
+
 def draw(page, box, margin=0):
     x0, y0, x1, y1 = box
     crop = page.crop((max(0, x0 - margin), max(0, y0 - margin),
@@ -167,8 +177,12 @@ def draw(page, box, margin=0):
     crop = crop.resize((max(1, round(crop.width * scale)), max(1, round(crop.height * scale))), Image.LANCZOS)
     screen = Image.new("L", (W, H), 255)
     screen.paste(crop, ((W - crop.width) // 2, (VIEW_H - crop.height) // 2))
+    shades = to_shades(screen)
     # Portrait (x, y) is panel (y, 479 - x).
-    return screen.convert("1").rotate(90, expand=True).tobytes()
+    shades = np.rot90(shades)
+    first = (shades == 1) | (shades == 3)
+    second = shades >= 2
+    return np.packbits(first).tobytes() + np.packbits(second).tobytes()
 
 
 def read_page(data):
@@ -214,7 +228,7 @@ def convert(pool, cbz, out, first, last, check):
             for i, view in enumerate(views):
                 dst.writestr(f"{number}/{i}", view)
             counts.append(len(views))
-        dst.writestr("index.txt", "manga1\n" + "".join(f"{n}\n" for n in counts))
+        dst.writestr("index.txt", "manga2\n" + "".join(f"{n}\n" for n in counts))
     print(f"{out.name}: {len(counts)} pages, {sum(counts)} views, {out.stat().st_size / 1e6:.1f} MB", flush=True)
 
 

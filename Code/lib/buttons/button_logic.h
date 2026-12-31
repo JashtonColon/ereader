@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 enum class Btn : uint8_t { None, Next, Prev, Menu, MenuLong };
@@ -33,4 +34,26 @@ private:
 
     Key next_, prev_, menu_;
     bool skipMenu_ = false;  // menu_ was down in begin() and hasn't been let go
+};
+
+// Turns keys typed on the PC into the same presses. A PC repeats a key that is held down, so
+// without this one long hold is dozens of presses.
+class KeyLogic {
+public:
+    static constexpr uint32_t kRepeatMs = 250;     // the same key again within this is still held
+    static constexpr uint32_t kMenuWaitMs = 700;   // PCs start repeating after about 500 ms
+    static constexpr uint32_t kLateMs = 100;
+
+    // Call often, with everything typed since the last call: n, p, m or l, in either case. MENU
+    // waits kMenuWaitMs to see if the key is held, which makes it a long press.
+    //
+    // Keys that came in while the screen was refreshing are dropped.
+    Btn update(const char* typed, size_t len, uint32_t now);
+
+private:
+    Btn last_ = Btn::None;  // the last key seen, and when
+    uint32_t lastAt_ = 0;
+    bool menuWaiting_ = false;
+    uint32_t menuAt_ = 0;
+    uint32_t calledAt_ = 0;
 };

@@ -101,6 +101,62 @@ void test_button_down_at_start_is_ignored() {
     expect({Btn::Next, Btn::Prev, Btn::Menu});
 }
 
+static KeyLogic keys;
+static uint32_t screenMs;  // how long each press keeps the program busy
+
+// Holds a key on the PC for `ms`: it's typed once, again after 500 ms, and then every 33 ms. Then
+// nothing for `after`.
+static void type(char c, uint32_t ms, uint32_t after = 1000) {
+    std::vector<char> typed;
+    const uint32_t start = now, end = start + ms + after;
+    uint32_t nextKey = start;
+    while (int32_t(end - now) > 0) {
+        while (int32_t(now - nextKey) >= 0 && nextKey - start <= ms) {
+            typed.push_back(c);
+            nextKey += nextKey == start ? 500 : 33;
+        }
+        const Btn b = keys.update(typed.data(), typed.size(), now);
+        typed.clear();
+        if (b != Btn::None) {
+            got.push_back(b);
+            now += screenMs;
+        }
+        now += 5;
+    }
+}
+
+static void start_keys(uint32_t refresh) {
+    keys = KeyLogic();
+    screenMs = refresh;
+    now = 1000;
+    keys.update(nullptr, 0, now);
+}
+
+void test_key_taps() {
+    start_keys(621);
+    type('n', 50); type('N', 50); type('p', 50); type('m', 50, 1500); type('m', 50, 1500); type('l', 50);
+    expect({Btn::Next, Btn::Next, Btn::Prev, Btn::Menu, Btn::Menu, Btn::MenuLong});
+}
+
+void test_held_key_is_one_press() {
+    for (uint32_t refresh : {621u, 1767u}) {
+        for (char c : {'n', 'm', 'l'}) {
+            start_keys(refresh);
+            got.clear();
+            type(c, 20000);
+            expect({c == 'n' ? Btn::Next : Btn::MenuLong});
+        }
+    }
+}
+
+void test_keys_during_refresh_are_dropped() {
+    start_keys(0);
+    now += 1767;
+    TEST_ASSERT_EQUAL(int(Btn::None), int(keys.update("nmnmm", 5, now)));
+    type('x', 0);
+    expect({});
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_nothing_pressed);
@@ -115,5 +171,8 @@ int main() {
     RUN_TEST(test_clock_wraparound);
     RUN_TEST(test_gap_in_polling);
     RUN_TEST(test_button_down_at_start_is_ignored);
+    RUN_TEST(test_key_taps);
+    RUN_TEST(test_held_key_is_one_press);
+    RUN_TEST(test_keys_during_refresh_are_dropped);
     return UNITY_END();
 }

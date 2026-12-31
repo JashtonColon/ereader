@@ -37,3 +37,39 @@ Btn ButtonLogic::update(bool next, bool prev, bool menu, uint32_t now) {
     }
     return Btn::None;
 }
+
+static Btn button_for_key(char c) {
+    switch (c) {
+        case 'n': case 'N': return Btn::Next;
+        case 'p': case 'P': return Btn::Prev;
+        case 'm': case 'M': return Btn::Menu;
+        case 'l': case 'L': return Btn::MenuLong;
+    }
+    return Btn::None;
+}
+
+Btn KeyLogic::update(const char* typed, size_t len, uint32_t now) {
+    const bool late = now - calledAt_ > kLateMs;
+    calledAt_ = now;
+    for (size_t i = 0; i < len; i++) {
+        const Btn key = button_for_key(typed[i]);
+        if (key == Btn::None) continue;
+        const bool held = key == last_ && now - lastAt_ < kRepeatMs;
+        last_ = key;
+        lastAt_ = now;
+        if (late) continue;
+        if (menuWaiting_) {
+            menuWaiting_ = false;
+            return key == Btn::Menu ? Btn::MenuLong : Btn::Menu;
+        }
+        if (held) continue;
+        if (key != Btn::Menu) return key;
+        menuWaiting_ = true;
+        menuAt_ = now;
+    }
+    if (menuWaiting_ && now - menuAt_ >= kMenuWaitMs) {
+        menuWaiting_ = false;
+        return Btn::Menu;
+    }
+    return Btn::None;
+}

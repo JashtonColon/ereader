@@ -137,7 +137,7 @@ void app_begin() {
     // the rest of the program needs, before they go to the 8 MB PSRAM.
     heap_caps_malloc_extmem_enable(16);
     library_begin();
-    Serial.println("keys: N = next, P = previous, M = menu, L = light");
+    Serial.println("keys: N = next, P = previous, M = menu, hold M = light or back");
 
     const std::string book = sleepingBook;
     sleepingBook[0] = '\0';

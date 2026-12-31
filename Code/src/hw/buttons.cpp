@@ -16,20 +16,16 @@ void buttons_begin() {
 }
 
 static Btn readKey() {
+    static KeyLogic keys;
+    char typed[64];
+    size_t len = 0;
     while (Serial.available() > 0) {
-        Btn key = Btn::None;
-        switch (Serial.read()) {
-            case 'n': case 'N': key = Btn::Next; break;
-            case 'p': case 'P': key = Btn::Prev; break;
-            case 'm': case 'M': key = Btn::Menu; break;
-            case 'l': case 'L': key = Btn::MenuLong; break;
-        }
-        if (key != Btn::None) {
-            fromPc = true;
-            return key;
-        }
+        const char c = char(Serial.read());
+        if (len < sizeof typed) typed[len++] = c;
     }
-    return Btn::None;
+    const Btn key = keys.update(typed, len, millis());
+    if (key != Btn::None) fromPc = true;
+    return key;
 }
 
 Btn buttons_poll() {

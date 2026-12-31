@@ -78,7 +78,6 @@ static void show(bool forceFull) {
 }
 
 void screen_show() { show(false); }
-void screen_show_full() { show(true); }
 
 static void drawMessage(const std::string& title, const std::string& text) {
     Serial.printf("%s: %s\n", title.c_str(), text.c_str());
@@ -103,12 +102,25 @@ void screen_sleep(const std::string& title, const std::string& text) {
     display.sleep();
 }
 
-void screen_footer(const std::string& message) {
+static void drawFooter(Canvas& c, const std::string& message) {
     std::string text = message;
     const int mv = battery_mv();
     if (mv > 0) text += " \xC2\xB7 " + std::to_string(battery_pct(mv)) + "%";
     const int x = (Canvas::W - smallFont.textWidth(text.data(), text.size())) / 2;
-    canvas.drawText(x, kFooterBaseline, text.data(), text.size(), smallFont);
+    c.drawText(x, kFooterBaseline, text.data(), text.size(), smallFont);
+}
+
+void screen_footer(const std::string& text) { drawFooter(canvas, text); }
+
+void screen_show_gray(uint8_t* picture, const std::string& footer) {
+    uint8_t* const second = picture + Canvas::kBufferSize;
+    for (uint8_t* buf : {picture, second}) {
+        Canvas c(buf);
+        drawFooter(c, footer);
+    }
+    const uint32_t start = millis();
+    display.showGray(picture, second);
+    Serial.printf("screen: %lu ms (gray)\n", (unsigned long)(millis() - start));
 }
 
 void screen_list(const std::string& title, size_t count, size_t cursor,

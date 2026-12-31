@@ -13,7 +13,7 @@
 // When a function fails it puts a message for the reader in `err`.
 class MangaBook {
 public:
-    static constexpr size_t kPictureSize = 48000;  // one full screen, see canvas.h
+    static constexpr size_t kPictureSize = 2 * 48000;  // for screen_show_gray()
 
     // Starts at the first page. `src` must stay around until close().
     bool open(ByteSource& src, std::string& err);

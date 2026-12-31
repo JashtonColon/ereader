@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <new>
 
-static constexpr char kHeader[] = "manga1\n";
+static constexpr char kHeader[] = "manga2\n";
 static constexpr size_t kHeaderSize = sizeof kHeader - 1;
 static constexpr unsigned kMaxViews = 1000;
 
@@ -32,7 +32,7 @@ bool MangaBook::open(ByteSource& src, std::string& err) {
         std::vector<uint8_t> index;
         const ZipEntry* e = zip_.open(&src) ? zip_.find("index.txt") : nullptr;
         if (e && zip_.extract(*e, index, err) && parseIndex(index, views_)) return true;
-        err = "This file is damaged or wasn't made by tools/manga.py. Make it again.";
+        err = "This file is damaged or made by an old version of tools/manga.py. Make it again.";
     } catch (const std::bad_alloc&) {
         err = "Not enough memory to open this manga.";
     }

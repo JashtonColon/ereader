@@ -27,6 +27,10 @@ enum Cmd : uint8_t {
     kUpdate = 0x20,
     kUpdateSource = 0x21,
     kUpdateMode = 0x22,
+    kGateVoltage = 0x03,
+    kSourceVoltage = 0x04,
+    kVcom = 0x2C,
+    kWaveform = 0x32,
     kRamNew = 0x24,       // the picture to show
     kRamPrevious = 0x26,  // the picture on the screen, which a partial refresh compares to
     kBorder = 0x3C,
@@ -39,6 +43,25 @@ enum Cmd : uint8_t {
 // Both of these also switch the panel's high voltage on before the refresh and off after it.
 constexpr uint8_t kModeFull = 0xD7;     // uses the temperature written to kTempWrite
 constexpr uint8_t kModePartial = 0xFF;  // measures the temperature itself
+
+constexpr uint8_t kModeGray = 0xC7;     // uses the waveform written to kWaveform
+
+// How to drive each of the four shades. From Waveshare's code for this panel (EPD_4in26.c).
+constexpr uint8_t kGrayWaveform[] = {
+    0x80, 0x48, 0x4A, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // white
+    0x0A, 0x48, 0x68, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // light gray
+    0x88, 0x48, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // dark gray
+    0xA8, 0x48, 0x45, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // black
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,  // the common electrode
+    // How long each step takes, and how often it repeats.
+    0x07, 0x1E, 0x1C, 0x02, 0x00, 0x05, 0x01, 0x05, 0x01, 0x02,
+    0x08, 0x01, 0x01, 0x04, 0x04, 0x00, 0x02, 0x00, 0x02, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0x22, 0x22, 0x22, 0x22, 0x22,  // the speed
+};
+static_assert(sizeof kGrayWaveform == 105, "the display expects 105 bytes");
 
 constexpr uint8_t lo(int v) { return uint8_t(v & 0xFF); }
 constexpr uint8_t hi(int v) { return uint8_t(v >> 8); }
@@ -88,6 +111,25 @@ void Ssd1677::showPartial(const uint8_t* buf) {
     command(kUpdateSource, source, sizeof source);
     hasPicture_ = refresh(kModePartial, "partial refresh");
     if (hasPicture_) writeRam(kRamPrevious, buf);
+}
+
+void Ssd1677::showGray(const uint8_t* first, const uint8_t* second) {
+    if (!ready_ && !wake()) return;
+    writeRam(kRamNew, first, true);
+    writeRam(kRamPrevious, second, true);
+
+    const uint8_t border[] = {0x01};
+    const uint8_t source[] = {0x00, 0x00};
+    const uint8_t gate[] = {0x17}, voltages[] = {0x41, 0xA8, 0x32}, vcom[] = {0x30};
+    command(kBorder, border, sizeof border);
+    command(kUpdateSource, source, sizeof source);
+    command(kWaveform, kGrayWaveform, sizeof kGrayWaveform);
+    command(kGateVoltage, gate, sizeof gate);
+    command(kSourceVoltage, voltages, sizeof voltages);
+    command(kVcom, vcom, sizeof vcom);
+    refresh(kModeGray, "gray refresh");
+    // The next show resets the display, which brings back its own waveforms and voltages.
+    ready_ = hasPicture_ = false;
 }
 
 void Ssd1677::sleep() {
@@ -159,10 +201,23 @@ void Ssd1677::command(uint8_t cmd, const uint8_t* data, size_t len) {
     SPI.endTransaction();
 }
 
-void Ssd1677::writeRam(uint8_t cmd, const uint8_t* buf) {
+void Ssd1677::writeRam(uint8_t cmd, const uint8_t* buf, bool invert) {
     const uint8_t x[] = {0, 0};
     const uint8_t y[] = {lo(kHeight - 1), hi(kHeight - 1)};
     command(kRamXStart, x, sizeof x);
     command(kRamYStart, y, sizeof y);
-    command(cmd, buf, kBufferSize);
+    if (!invert) {
+        command(cmd, buf, kBufferSize);
+        return;
+    }
+    command(cmd);
+    SPI.beginTransaction(kSpi);
+    digitalWrite(pins::kEpdCs, LOW);
+    uint8_t row[kWidth / 8];
+    for (size_t i = 0; i < kBufferSize; i += sizeof row) {
+        for (size_t j = 0; j < sizeof row; j++) row[j] = uint8_t(~buf[i + j]);
+        SPI.writeBytes(row, sizeof row);
+    }
+    digitalWrite(pins::kEpdCs, HIGH);
+    SPI.endTransaction();
 }
